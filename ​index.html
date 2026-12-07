@@ -1,9 +1,14 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
+  <!--
+    Proyecto: Gate Blaster
+    Estudio: Gaster Studio
+    Autor: Adrián Enrique Arias Torres (AEAT)
+  -->
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Gate Blaster</title>
+  <title>Gate Blaster — Gaster Studio</title>
   <style>
     * {
       box-sizing: border-box;
@@ -124,6 +129,28 @@
     body.theme-glass #powerHud {
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
+    }
+    .brand-tag {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      line-height: 1.25;
+    }
+    .brand-by {
+      font-size: 9px;
+      letter-spacing: 1.8px;
+      color: #64748b;
+    }
+    .brand-aeat {
+      font-size: 11px;
+      letter-spacing: 2px;
+      color: #cbd5e1;
     }
     h1 {
       margin: 0;
@@ -262,6 +289,11 @@
   <div id="powerHud"></div>
 
   <div id="overlay">
+    <div id="brandTag" class="brand-tag">
+      <span>GASTER STUDIO</span>
+      <span class="brand-by">BY</span>
+      <span class="brand-aeat">AEAT</span>
+    </div>
     <h1>GATE BLASTER</h1>
     <p>Desliza o usa A/D / Flechas para mover tu cañón, destruye compuertas y derrota al Mini-Jefe cada 3 niveles.</p>
     <div id="legendBox">
@@ -319,6 +351,14 @@
   <canvas id="game"></canvas>
 
   <script>
+    // GASTER STUDIO BY AEAT — Gate Blaster
+    const STUDIO_META = {
+      studio: "GASTER STUDIO",
+      by: "BY",
+      author: "AEAT",
+      game: "Gate Blaster"
+    };
+
     const canvas = document.getElementById("game");
     const ctx = canvas.getContext("2d");
     const scoreText = document.getElementById("scoreText");
@@ -327,6 +367,7 @@
     const bestText = document.getElementById("bestText");
     const powerHud = document.getElementById("powerHud");
     const overlay = document.getElementById("overlay");
+    const brandTag = document.getElementById("brandTag");
     const legendBox = document.getElementById("legendBox");
     const customSelectors = document.getElementById("customSelectors");
     const unlockHint = document.getElementById("unlockHint");
@@ -357,12 +398,18 @@
       jelly: "🫧 Gelatina"
     };
 
-    let best = Number(localStorage.getItem("gate_blaster_best") || 0);
+    const BEST_STORAGE_KEY = "gaster_gate_blaster_best";
+    const LEGACY_BEST_KEY = "gate_blaster_best";
+    if (!localStorage.getItem(BEST_STORAGE_KEY) && localStorage.getItem(LEGACY_BEST_KEY)) {
+      localStorage.setItem(BEST_STORAGE_KEY, localStorage.getItem(LEGACY_BEST_KEY));
+    }
+
+    let best = Number(localStorage.getItem(BEST_STORAGE_KEY) || 0);
     bestText.textContent = "Récord: " + best;
 
     // --- Preferencias guardadas y desbloqueo por récord ---
-    let visualTheme = localStorage.getItem("gate_blaster_visual") || "classic";
-    let soundPack = localStorage.getItem("gate_blaster_sound") || "arcade";
+    let visualTheme = localStorage.getItem("gaster_gate_blaster_visual") || "classic";
+    let soundPack = localStorage.getItem("gaster_gate_blaster_sound") || "arcade";
 
     function isUnlocked(key) {
       return best >= (UNLOCK_REQS[key] || 0);
@@ -371,11 +418,11 @@
     function refreshUnlocksUI() {
       if (!isUnlocked(visualTheme)) {
         visualTheme = "classic";
-        localStorage.setItem("gate_blaster_visual", "classic");
+        localStorage.setItem("gaster_gate_blaster_visual", "classic");
       }
       if (!isUnlocked(soundPack)) {
         soundPack = "arcade";
-        localStorage.setItem("gate_blaster_sound", "arcade");
+        localStorage.setItem("gaster_gate_blaster_sound", "arcade");
       }
 
       visualButtons.forEach((btn) => {
@@ -415,7 +462,7 @@
         return;
       }
       visualTheme = nextVisual;
-      localStorage.setItem("gate_blaster_visual", visualTheme);
+      localStorage.setItem("gaster_gate_blaster_visual", visualTheme);
       refreshUnlocksUI();
     }
 
@@ -426,7 +473,7 @@
         return;
       }
       soundPack = nextSound;
-      localStorage.setItem("gate_blaster_sound", soundPack);
+      localStorage.setItem("gaster_gate_blaster_sound", soundPack);
       refreshUnlocksUI();
       if (preview && !isMuted) {
         initAudio();
@@ -846,7 +893,7 @@
       }
       best = 0;
       beatRecordThisRun = false;
-      localStorage.setItem("gate_blaster_best", "0");
+      localStorage.setItem(BEST_STORAGE_KEY, "0");
       bestText.textContent = "Récord: 0";
       resetBestButtonState();
       refreshUnlocksUI();
@@ -1004,6 +1051,7 @@
       paused = nextPaused;
       if (paused) {
         pauseBtn.textContent = "▶️";
+        brandTag.style.display = "none";
         customSelectors.style.display = "none";
         resetBestBtn.style.display = "none";
         legendBox.style.display = "none";
@@ -1096,6 +1144,7 @@
       shakeIntensity = 0;
       paused = false;
       pauseBtn.textContent = "⏸️";
+      brandTag.style.display = "none";
       customSelectors.style.display = "none";
       resetBestBtn.style.display = "none";
       legendBox.style.display = "none";
@@ -1123,11 +1172,12 @@
 
       if (score > best) {
         best = score;
-        localStorage.setItem("gate_blaster_best", String(best));
+        localStorage.setItem(BEST_STORAGE_KEY, String(best));
       }
       bestText.textContent = "Récord: " + best;
       refreshUnlocksUI();
 
+      brandTag.style.display = "flex";
       customSelectors.style.display = "flex";
       resetBestBtn.style.display = "inline-block";
       legendBox.style.display = "flex";
@@ -1189,7 +1239,7 @@
       if (score > best) {
         const prevBest = best;
         best = score;
-        localStorage.setItem("gate_blaster_best", String(best));
+        localStorage.setItem(BEST_STORAGE_KEY, String(best));
         bestText.textContent = "Récord: " + best;
         checkRecordUnlocks(prevBest, best);
         if (prevBest > 0 && !beatRecordThisRun) {
