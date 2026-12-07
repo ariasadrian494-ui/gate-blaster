@@ -27,6 +27,22 @@
       width: 100vw;
       height: 100vh;
     }
+    #levelBarWrap {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: rgba(15, 23, 42, 0.9);
+      z-index: 6;
+      pointer-events: none;
+    }
+    #levelBarFill {
+      width: 0%;
+      height: 100%;
+      background: #38bdf8;
+      transition: width 0.2s ease, background-color 0.5s ease;
+    }
     #hud {
       position: fixed;
       top: 14px;
@@ -44,7 +60,7 @@
     .hud-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
     #levelBadge {
       padding: 3px 10px;
@@ -78,10 +94,10 @@
       transform: translateX(-50%);
       pointer-events: none;
       font-weight: 800;
-      font-size: 14px;
+      font-size: 13px;
       padding: 4px 12px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       border: 1px solid rgba(56, 189, 248, 0.5);
       color: #38bdf8;
       display: none;
@@ -95,10 +111,10 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: rgba(9, 13, 22, 0.85);
+      background: rgba(9, 13, 22, 0.88);
       text-align: center;
-      padding: 24px;
-      gap: 14px;
+      padding: 20px;
+      gap: 12px;
       z-index: 10;
     }
     h1 {
@@ -109,15 +125,40 @@
     }
     p {
       margin: 0;
-      max-width: 380px;
+      max-width: 390px;
       color: #cbd5e1;
-      line-height: 1.45;
-      font-size: 15px;
+      line-height: 1.4;
+      font-size: 14px;
+    }
+    #legendBox {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      max-width: 400px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+    .legend-tag {
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      font-weight: 700;
     }
     #modeSelector {
       display: flex;
       gap: 8px;
-      margin-top: 4px;
+      margin-top: 2px;
       flex-wrap: wrap;
       justify-content: center;
     }
@@ -140,11 +181,11 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
-      margin-top: 4px;
+      gap: 8px;
+      margin-top: 2px;
     }
     #startBtn {
-      padding: 14px 28px;
+      padding: 13px 28px;
       font-size: 17px;
       font-weight: 700;
       border: none;
@@ -154,7 +195,7 @@
       cursor: pointer;
     }
     #resetBestBtn {
-      padding: 7px 14px;
+      padding: 6px 12px;
       font-size: 12px;
       font-weight: 600;
       border-radius: 8px;
@@ -174,6 +215,8 @@
   </style>
 </head>
 <body>
+  <div id="levelBarWrap"><div id="levelBarFill"></div></div>
+
   <div id="hud">
     <div class="hud-left">
       <div id="scoreText">Puntos: 0</div>
@@ -189,7 +232,21 @@
 
   <div id="overlay">
     <h1>GATE BLASTER</h1>
-    <p>Desliza o usa A/D / Flechas para mover tu cañón, destruye compuertas y sube de nivel.</p>
+    <p>Desliza o usa A/D / Flechas para mover tu cañón, destruye compuertas y derrota al Mini-Jefe cada 3 niveles.</p>
+    <div id="legendBox">
+      <div class="legend-row">
+        <span class="legend-tag">2X Doble</span>
+        <span class="legend-tag">3X Triple</span>
+        <span class="legend-tag">⚡ Rápido</span>
+        <span class="legend-tag">🔥 Perforante</span>
+      </div>
+      <div class="legend-row">
+        <span class="legend-tag">🛡️ Escudo</span>
+        <span class="legend-tag">🧲 Imán</span>
+        <span class="legend-tag">💥 Bomba</span>
+        <span class="legend-tag">↔ Móvil</span>
+      </div>
+    </div>
     <div id="modeSelector" aria-label="Ritmo de juego">
       <button type="button" class="mode-btn" data-mode="chill">Tranquilo</button>
       <button type="button" class="mode-btn active" data-mode="normal">Normal</button>
@@ -208,9 +265,11 @@
     const ctx = canvas.getContext("2d");
     const scoreText = document.getElementById("scoreText");
     const levelBadge = document.getElementById("levelBadge");
+    const levelBarFill = document.getElementById("levelBarFill");
     const bestText = document.getElementById("bestText");
     const powerHud = document.getElementById("powerHud");
     const overlay = document.getElementById("overlay");
+    const legendBox = document.getElementById("legendBox");
     const startBtn = document.getElementById("startBtn");
     const resetBestBtn = document.getElementById("resetBestBtn");
     const muteBtn = document.getElementById("muteBtn");
@@ -221,6 +280,8 @@
     // --- Sistema de Audio (Web Audio API) ---
     let audioCtx = null;
     let isMuted = false;
+    let pulseTimer = 0;
+    let pulseStep = 0;
 
     function initAudio() {
       if (!audioCtx) {
@@ -245,14 +306,28 @@
       if (isMuted || !audioCtx) return;
       const now = audioCtx.currentTime;
 
-      if (type === "shoot") {
+      if (type === "pulse") {
+        const bassNotes = [65.41, 65.41, 82.41, 73.42];
+        const freq = bassNotes[pulseStep % bassNotes.length] * (1 + Math.min(0.25, (level - 1) * 0.03));
+        pulseStep++;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = "triangle";
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.035, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.14);
+      } else if (type === "shoot") {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = activeWeaponPower && activeWeaponPower.type === "pierce" ? "sawtooth" : "triangle";
         const baseFreq = activeWeaponPower ? 660 : 520;
         osc.frequency.setValueAtTime(baseFreq, now);
         osc.frequency.exponentialRampToValueAtTime(170, now + 0.06);
-        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.setValueAtTime(0.075, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -264,7 +339,7 @@
         osc.type = "sine";
         osc.frequency.setValueAtTime(240, now);
         osc.frequency.exponentialRampToValueAtTime(110, now + 0.05);
-        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.setValueAtTime(0.085, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -306,6 +381,21 @@
           const start = now + idx * 0.06;
           osc.frequency.setValueAtTime(freq, start);
           gain.gain.setValueAtTime(0.13, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.18);
+        });
+      } else if (type === "boss") {
+        const notes = [196, 185, 174.61, 146.83];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sawtooth";
+          const start = now + idx * 0.08;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.12, start);
           gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
@@ -458,13 +548,23 @@
     let magnetTimer = 0;
 
     const POWER_TYPES = [
-      { type: "double", label: "2X", name: "DISPARO DOBLE",  color: "#38bdf8", duration: 8 },
-      { type: "triple", label: "3X", name: "DISPARO TRIPLE", color: "#c084fc", duration: 7 },
-      { type: "rapid",  label: "⚡", name: "FUEGO RÁPIDO",   color: "#fb923c", duration: 7 },
-      { type: "shield", label: "🛡️", name: "ESCUDO",         color: "#2dd4bf", duration: 0 },
-      { type: "magnet", label: "🧲", name: "IMÁN",           color: "#f472b6", duration: 8 },
-      { type: "bomb",   label: "💥", name: "BOMBA",          color: "#4ade80", duration: 0 }
+      { type: "double", label: "2X", name: "DISPARO DOBLE",      color: "#38bdf8", duration: 8 },
+      { type: "triple", label: "3X", name: "DISPARO TRIPLE",     color: "#c084fc", duration: 7 },
+      { type: "rapid",  label: "⚡", name: "FUEGO RÁPIDO",       color: "#fb923c", duration: 7 },
+      { type: "pierce", label: "🔥", name: "DISPARO PERFORANTE", color: "#f43f5e", duration: 6.5 },
+      { type: "shield", label: "🛡️", name: "ESCUDO",             color: "#2dd4bf", duration: 0 },
+      { type: "magnet", label: "🧲", name: "IMÁN",               color: "#f472b6", duration: 8 },
+      { type: "bomb",   label: "💥", name: "BOMBA",              color: "#4ade80", duration: 0 }
     ];
+
+    function updateLevelProgress() {
+      const cfg = MODES[currentMode];
+      const theme = LEVEL_THEMES[(level - 1) % LEVEL_THEMES.length];
+      const prevThreshold = (level - 1) * cfg.pointsPerLevel;
+      const pct = Math.max(0, Math.min(100, ((score - prevThreshold) / cfg.pointsPerLevel) * 100));
+      levelBarFill.style.width = pct + "%";
+      levelBarFill.style.backgroundColor = theme.accent;
+    }
 
     function applyLevelTheme(lvl) {
       const theme = LEVEL_THEMES[(lvl - 1) % LEVEL_THEMES.length];
@@ -472,6 +572,7 @@
       levelBadge.textContent = "Nivel " + lvl;
       levelBadge.style.color = theme.accent;
       levelBadge.style.borderColor = theme.accent;
+      updateLevelProgress();
     }
 
     function resetBestButtonState() {
@@ -533,7 +634,16 @@
       }
     }
 
-    function getGateStyle(hp) {
+    function getGateStyle(hp, isBoss = false) {
+      if (isBoss) {
+        return {
+          fill: "#f59e0b",
+          stroke: "#fef08a",
+          bonus: 25,
+          dropChance: 1.0,
+          speedMult: 0.56
+        };
+      }
       if (hp <= 2) {
         return {
           fill: "#ef4444",
@@ -619,6 +729,7 @@
         pauseBtn.textContent = "▶️";
         modeSelector.style.display = "none";
         resetBestBtn.style.display = "none";
+        legendBox.style.display = "none";
         overlay.querySelector("h1").textContent = "PAUSA";
         overlay.querySelector("p").textContent =
           reasonText || `Nivel ${level} • Ritmo: ${MODES[currentMode].label}. Pulsa continuar para seguir.`;
@@ -644,6 +755,35 @@
       if (running) setPaused(!paused);
     });
 
+    function spawnMiniBoss(bossLevel) {
+      const cfg = MODES[currentMode];
+      const maxHp = Math.min(36, 16 + bossLevel * 3);
+      const style = getGateStyle(maxHp, true);
+      const gateW = Math.min(230, Math.max(150, width * 0.44));
+      const gateH = 54;
+      const baseSpeed = cfg.speedBase + Math.min(cfg.speedCap - cfg.speedBase, score * cfg.speedGrowth);
+
+      playSound("boss");
+      addFloatingText(width / 2, height * 0.28, `👑 MINI-JEFE NIVEL ${bossLevel}`, "#fbbf24", 1.3);
+
+      gates.push({
+        x: (width - gateW) / 2,
+        y: -gateH - 8,
+        w: gateW,
+        h: gateH,
+        hp: maxHp,
+        maxHp,
+        isBoss: true,
+        vx: (Math.random() < 0.5 ? -1 : 1) * 75,
+        speed: baseSpeed * style.speedMult,
+        fill: style.fill,
+        stroke: style.stroke,
+        bonus: style.bonus,
+        dropChance: style.dropChance,
+        hitFlash: 0
+      });
+    }
+
     function startGame() {
       initAudio();
       resetBestButtonState();
@@ -658,6 +798,8 @@
       streak = 0;
       maxStreak = 0;
       streakTimer = 0;
+      pulseTimer = 0.4;
+      pulseStep = 0;
       scoreText.textContent = "Puntos: 0";
       bullets = [];
       gates = [];
@@ -676,6 +818,7 @@
       pauseBtn.textContent = "⏸️";
       modeSelector.style.display = "none";
       resetBestBtn.style.display = "none";
+      legendBox.style.display = "none";
       player.x = width / 2;
       player.targetX = null;
       running = true;
@@ -706,6 +849,7 @@
 
       modeSelector.style.display = "flex";
       resetBestBtn.style.display = "inline-block";
+      legendBox.style.display = "flex";
       overlay.querySelector("h1").textContent = "FIN DEL JUEGO";
       overlay.querySelector("p").textContent =
         `Nivel: ${level}  •  Puntaje: ${score}  •  Mejor racha: ${maxStreak}`;
@@ -750,6 +894,7 @@
     function addScore(pts, allowLevelCheck = true) {
       score += pts;
       scoreText.textContent = "Puntos: " + score;
+      updateLevelProgress();
 
       if (best > 0 && score > best && !beatRecordThisRun) {
         beatRecordThisRun = true;
@@ -769,8 +914,11 @@
           const theme = LEVEL_THEMES[(level - 1) % LEVEL_THEMES.length];
           addFloatingText(width / 2, height * 0.34, `¡NIVEL ${level}! (+10)`, theme.accent, 1.2);
           spawnParticles(width / 2, height * 0.34, theme.accent, 22);
-          spawnTimer = Math.max(spawnTimer, 0.85);
+          spawnTimer = Math.max(spawnTimer, 1.15);
           addScore(10, false);
+          if (level % 3 === 0) {
+            spawnMiniBoss(level);
+          }
         }
       }
     }
@@ -808,7 +956,7 @@
         triggerShake(11, 0.32);
         let bonus = 0;
         for (const g of gates) {
-          bonus += 5;
+          bonus += g.isBoss ? 15 : 5;
           spawnParticles(g.x + g.w / 2, g.y + g.h / 2, g.fill, 12);
         }
         const totalBonus = bonus || 10;
@@ -842,16 +990,18 @@
       playSound("shoot");
 
       if (mode === "double") {
-        bullets.push({ x: player.x - 14, y: topY, vx: 0, vy: -580, r: 6, color: "#38bdf8", trail: [] });
-        bullets.push({ x: player.x + 14, y: topY, vx: 0, vy: -580, r: 6, color: "#38bdf8", trail: [] });
+        bullets.push({ x: player.x - 14, y: topY, vx: 0, vy: -580, r: 6, color: "#38bdf8", pierce: false, hitGates: new Set(), trail: [] });
+        bullets.push({ x: player.x + 14, y: topY, vx: 0, vy: -580, r: 6, color: "#38bdf8", pierce: false, hitGates: new Set(), trail: [] });
       } else if (mode === "triple") {
-        bullets.push({ x: player.x, y: topY, vx: 0, vy: -590, r: 6, color: "#c084fc", trail: [] });
-        bullets.push({ x: player.x - 12, y: topY, vx: -85, vy: -575, r: 6, color: "#c084fc", trail: [] });
-        bullets.push({ x: player.x + 12, y: topY, vx: 85, vy: -575, r: 6, color: "#c084fc", trail: [] });
+        bullets.push({ x: player.x, y: topY, vx: 0, vy: -590, r: 6, color: "#c084fc", pierce: false, hitGates: new Set(), trail: [] });
+        bullets.push({ x: player.x - 12, y: topY, vx: -85, vy: -575, r: 6, color: "#c084fc", pierce: false, hitGates: new Set(), trail: [] });
+        bullets.push({ x: player.x + 12, y: topY, vx: 85, vy: -575, r: 6, color: "#c084fc", pierce: false, hitGates: new Set(), trail: [] });
       } else if (mode === "rapid") {
-        bullets.push({ x: player.x, y: topY, vx: 0, vy: -640, r: 6, color: "#fb923c", trail: [] });
+        bullets.push({ x: player.x, y: topY, vx: 0, vy: -640, r: 6, color: "#fb923c", pierce: false, hitGates: new Set(), trail: [] });
+      } else if (mode === "pierce") {
+        bullets.push({ x: player.x, y: topY, vx: 0, vy: -680, r: 7, color: "#f43f5e", pierce: true, hitGates: new Set(), trail: [] });
       } else {
-        bullets.push({ x: player.x, y: topY, vx: 0, vy: -560, r: 6, color: "#facc15", trail: [] });
+        bullets.push({ x: player.x, y: topY, vx: 0, vy: -560, r: 6, color: "#facc15", pierce: false, hitGates: new Set(), trail: [] });
       }
     }
 
@@ -872,7 +1022,7 @@
         hp = Math.max(1, Math.min(2, baseHp - 1));
       }
 
-      const style = getGateStyle(hp);
+      const style = getGateStyle(hp, false);
       const isHeavy = hp >= 9;
       const gateW = isHeavy
         ? Math.min(156, Math.max(108, width * 0.29))
@@ -881,12 +1031,19 @@
       const x = Math.random() * (width - gateW - 24) + 12;
       const baseSpeed = cfg.speedBase + Math.min(cfg.speedCap - cfg.speedBase, score * cfg.speedGrowth);
 
+      const moveChance = level >= 2 ? Math.min(0.45, 0.16 + (level - 2) * 0.06) : 0;
+      const isMoving = Math.random() < moveChance;
+      const vx = isMoving ? (Math.random() < 0.5 ? -1 : 1) * (55 + Math.min(65, level * 10)) : 0;
+
       gates.push({
         x,
         y: -gateH,
         w: gateW,
         h: gateH,
         hp,
+        maxHp: hp,
+        isBoss: false,
+        vx,
         speed: baseSpeed * style.speedMult,
         fill: style.fill,
         stroke: style.stroke,
@@ -902,6 +1059,13 @@
       lastTime = now;
       const cfg = MODES[currentMode];
       const theme = LEVEL_THEMES[(level - 1) % LEVEL_THEMES.length];
+
+      // Pulso ambiental sutil
+      pulseTimer -= dt;
+      if (pulseTimer <= 0) {
+        pulseTimer = Math.max(0.32, 0.56 - (level - 1) * 0.025);
+        playSound("pulse");
+      }
 
       for (const st of stars) {
         st.y += (st.speed + (level - 1) * 6) * dt;
@@ -974,7 +1138,7 @@
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         b.trail.push({ x: b.x, y: b.y });
-        if (b.trail.length > 4) b.trail.shift();
+        if (b.trail.length > (b.pierce ? 6 : 4)) b.trail.shift();
         b.x += b.vx * dt;
         b.y += b.vy * dt;
         if (b.y < -20 || b.x < -20 || b.x > width + 20) {
@@ -1014,19 +1178,38 @@
       for (let i = gates.length - 1; i >= 0; i--) {
         const g = gates[i];
         g.y += g.speed * dt;
+
+        if (g.vx !== 0) {
+          g.x += g.vx * dt;
+          if (g.x <= 10) {
+            g.x = 10;
+            g.vx = Math.abs(g.vx);
+          } else if (g.x + g.w >= width - 10) {
+            g.x = width - 10 - g.w;
+            g.vx = -Math.abs(g.vx);
+          }
+        }
+
         if (g.hitFlash > 0) {
           g.hitFlash = Math.max(0, g.hitFlash - dt);
         }
 
         for (let j = bullets.length - 1; j >= 0; j--) {
           const b = bullets[j];
+          if (b.hitGates.has(g)) continue;
+
           if (
             b.x + b.r > g.x &&
             b.x - b.r < g.x + g.w &&
             b.y - b.r < g.y + g.h &&
             b.y + b.r > g.y
           ) {
-            bullets.splice(j, 1);
+            if (b.pierce) {
+              b.hitGates.add(g);
+            } else {
+              bullets.splice(j, 1);
+            }
+
             g.hp -= 1;
             g.hitFlash = 0.08;
             addScore(1);
@@ -1038,15 +1221,16 @@
               const totalPts = (1 + g.bonus) * mult;
 
               playSound("destroy");
-              triggerShake(g.bonus >= 9 ? 8 : 5, g.bonus >= 9 ? 0.2 : 0.14);
+              triggerShake(g.isBoss ? 12 : (g.bonus >= 9 ? 8 : 5), g.isBoss ? 0.35 : (g.bonus >= 9 ? 0.2 : 0.14));
               addScore(g.bonus * mult + (mult > 1 ? (mult - 1) : 0));
               addFloatingText(
                 g.x + g.w / 2,
                 g.y + g.h / 2,
-                "+" + totalPts + (mult > 1 ? ` (${mult}X)` : ""),
-                mult > 1 ? "#facc15" : "#fde047"
+                (g.isBoss ? "👑 +" : "+") + totalPts + (mult > 1 ? ` (${mult}X)` : ""),
+                g.isBoss ? "#fbbf24" : (mult > 1 ? "#facc15" : "#fde047"),
+                g.isBoss ? 1.0 : 0.65
               );
-              spawnParticles(g.x + g.w / 2, g.y + g.h / 2, g.fill, g.bonus >= 9 ? 18 : 12);
+              spawnParticles(g.x + g.w / 2, g.y + g.h / 2, g.fill, g.isBoss ? 28 : (g.bonus >= 9 ? 18 : 12));
               if (Math.random() < g.dropChance) {
                 spawnPowerup(g.x + g.w / 2, g.y + g.h / 2);
               }
@@ -1054,7 +1238,7 @@
               gates.splice(i, 1);
               break;
             } else {
-              const updatedStyle = getGateStyle(g.hp);
+              const updatedStyle = getGateStyle(g.hp, g.isBoss);
               g.fill = updatedStyle.fill;
               g.stroke = updatedStyle.stroke;
               playSound("hit");
@@ -1077,7 +1261,7 @@
           playerTop < g.y + g.h;
 
         if (hitPlayer || g.y + g.h >= height) {
-          if (hasShield) {
+          if (hasShield && !g.isBoss) {
             hasShield = false;
             updatePowerHud();
             playSound("shieldBreak");
@@ -1166,7 +1350,7 @@
         for (let t = 0; t < b.trail.length; t++) {
           const tp = b.trail[t];
           ctx.fillStyle = b.color;
-          ctx.globalAlpha = ((t + 1) / (b.trail.length + 1)) * 0.35;
+          ctx.globalAlpha = ((t + 1) / (b.trail.length + 1)) * 0.38;
           ctx.beginPath();
           ctx.arc(tp.x, tp.y, b.r * 0.75, 0, Math.PI * 2);
           ctx.fill();
@@ -1195,19 +1379,31 @@
         ctx.fillText(p.label, p.x, p.y + 1);
       }
 
-      // Compuertas variadas con destello al golpear
+      // Compuertas variadas, móviles y Mini-Jefe
       for (const g of gates) {
         ctx.fillStyle = g.hitFlash > 0 ? "#ffffff" : g.fill;
         ctx.fillRect(g.x, g.y, g.w, g.h);
         ctx.strokeStyle = g.stroke;
-        ctx.lineWidth = g.bonus >= 9 ? 3 : 2;
+        ctx.lineWidth = g.isBoss ? 3.5 : (g.bonus >= 9 ? 3 : 2);
         ctx.strokeRect(g.x, g.y, g.w, g.h);
 
-        ctx.fillStyle = g.hitFlash > 0 || g.fill === "#eab308" ? "#090d16" : "#ffffff";
+        if (g.isBoss) {
+          const barW = g.w - 16;
+          const barH = 5;
+          const barX = g.x + 8;
+          const barY = g.y + 6;
+          ctx.fillStyle = "rgba(9, 13, 22, 0.55)";
+          ctx.fillRect(barX, barY, barW, barH);
+          ctx.fillStyle = "#fef08a";
+          ctx.fillRect(barX, barY, barW * Math.max(0, g.hp / g.maxHp), barH);
+        }
+
+        ctx.fillStyle = g.hitFlash > 0 || g.fill === "#eab308" || g.isBoss ? "#090d16" : "#ffffff";
         ctx.font = "bold 16px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(String(g.hp), g.x + g.w / 2, g.y + g.h / 2 + 1);
+        const label = g.isBoss ? `👑 ${g.hp}` : (g.vx !== 0 ? `↔ ${g.hp}` : String(g.hp));
+        ctx.fillText(label, g.x + g.w / 2, g.y + g.h / 2 + (g.isBoss ? 5 : 1));
       }
 
       // Partículas
