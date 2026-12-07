@@ -138,7 +138,7 @@
       border-radius: 12px;
       background: rgba(15, 23, 42, 0.78);
       border: 1px solid rgba(148, 163, 184, 0.25);
-      max-width: 400px;
+      max-width: 410px;
       font-size: 12px;
       color: #cbd5e1;
     }
@@ -244,6 +244,7 @@
         <span class="legend-tag">🛡️ Escudo</span>
         <span class="legend-tag">🧲 Imán</span>
         <span class="legend-tag">💥 Bomba</span>
+        <span class="legend-tag">💣 Explosiva</span>
         <span class="legend-tag">↔ Móvil</span>
       </div>
     </div>
@@ -534,6 +535,7 @@
     let gates = [];
     let powerups = [];
     let particles = [];
+    let shockwaves = [];
     let floatingTexts = [];
     let stars = [];
     let fireTimer = 0;
@@ -634,7 +636,7 @@
       }
     }
 
-    function getGateStyle(hp, isBoss = false) {
+    function getGateStyle(hp, isBoss = false, isExplosive = false) {
       if (isBoss) {
         return {
           fill: "#f59e0b",
@@ -642,6 +644,15 @@
           bonus: 25,
           dropChance: 1.0,
           speedMult: 0.56
+        };
+      }
+      if (isExplosive) {
+        return {
+          fill: "#ea580c",
+          stroke: "#fed7aa",
+          bonus: 10,
+          dropChance: 0.50,
+          speedMult: 0.94
         };
       }
       if (hp <= 2) {
@@ -711,6 +722,18 @@
       shakeTime = Math.max(shakeTime, duration);
     }
 
+    function addShockwave(x, y, maxRadius, color) {
+      shockwaves.push({
+        x,
+        y,
+        radius: 12,
+        maxRadius,
+        life: 0.28,
+        maxLife: 0.28,
+        color
+      });
+    }
+
     function addFloatingText(x, y, text, color = "#f8fafc", life = 0.65) {
       floatingTexts.push({
         x,
@@ -758,7 +781,7 @@
     function spawnMiniBoss(bossLevel) {
       const cfg = MODES[currentMode];
       const maxHp = Math.min(36, 16 + bossLevel * 3);
-      const style = getGateStyle(maxHp, true);
+      const style = getGateStyle(maxHp, true, false);
       const gateW = Math.min(230, Math.max(150, width * 0.44));
       const gateH = 54;
       const baseSpeed = cfg.speedBase + Math.min(cfg.speedCap - cfg.speedBase, score * cfg.speedGrowth);
@@ -774,6 +797,7 @@
         hp: maxHp,
         maxHp,
         isBoss: true,
+        isExplosive: false,
         vx: (Math.random() < 0.5 ? -1 : 1) * 75,
         speed: baseSpeed * style.speedMult,
         fill: style.fill,
@@ -805,6 +829,7 @@
       gates = [];
       powerups = [];
       particles = [];
+      shockwaves = [];
       floatingTexts = [];
       activeWeaponPower = null;
       hasShield = false;
@@ -954,6 +979,7 @@
       if (p.type === "bomb") {
         playSound("bomb");
         triggerShake(11, 0.32);
+        addShockwave(player.x, player.y, 170, "#4ade80");
         let bonus = 0;
         for (const g of gates) {
           bonus += g.isBoss ? 15 : 5;
@@ -1009,20 +1035,23 @@
       const cfg = MODES[currentMode];
       const roll = Math.random();
       const levelBonusChance = Math.min(0.14, (level - 1) * 0.025);
+      const isExplosive = level >= 2 && Math.random() < 0.14;
       const baseHp = 2 + Math.floor(score / cfg.hpDivisor);
-      let hp = baseHp;
+      let hp = isExplosive ? Math.max(2, Math.min(5, baseHp)) : baseHp;
 
-      if (roll < 0.12 + levelBonusChance && score >= cfg.bossScore) {
-        hp = Math.min(15, Math.max(9, baseHp + 4));
-      } else if (roll < 0.35 + levelBonusChance) {
-        hp = Math.min(11, Math.max(6, baseHp + 2));
-      } else if (roll < 0.65) {
-        hp = Math.min(7, Math.max(3, baseHp));
-      } else {
-        hp = Math.max(1, Math.min(2, baseHp - 1));
+      if (!isExplosive) {
+        if (roll < 0.12 + levelBonusChance && score >= cfg.bossScore) {
+          hp = Math.min(15, Math.max(9, baseHp + 4));
+        } else if (roll < 0.35 + levelBonusChance) {
+          hp = Math.min(11, Math.max(6, baseHp + 2));
+        } else if (roll < 0.65) {
+          hp = Math.min(7, Math.max(3, baseHp));
+        } else {
+          hp = Math.max(1, Math.min(2, baseHp - 1));
+        }
       }
 
-      const style = getGateStyle(hp, false);
+      const style = getGateStyle(hp, false, isExplosive);
       const isHeavy = hp >= 9;
       const gateW = isHeavy
         ? Math.min(156, Math.max(108, width * 0.29))
@@ -1032,7 +1061,7 @@
       const baseSpeed = cfg.speedBase + Math.min(cfg.speedCap - cfg.speedBase, score * cfg.speedGrowth);
 
       const moveChance = level >= 2 ? Math.min(0.45, 0.16 + (level - 2) * 0.06) : 0;
-      const isMoving = Math.random() < moveChance;
+      const isMoving = !isExplosive && Math.random() < moveChance;
       const vx = isMoving ? (Math.random() < 0.5 ? -1 : 1) * (55 + Math.min(65, level * 10)) : 0;
 
       gates.push({
@@ -1043,6 +1072,7 @@
         hp,
         maxHp: hp,
         isBoss: false,
+        isExplosive,
         vx,
         speed: baseSpeed * style.speedMult,
         fill: style.fill,
@@ -1051,6 +1081,41 @@
         dropChance: style.dropChance,
         hitFlash: 0
       });
+    }
+
+    function detonateExplosiveGate(index) {
+      const source = gates[index];
+      if (!source) return;
+      const cx = source.x + source.w / 2;
+      const cy = source.y + source.h / 2;
+      const blastRadius = 155;
+
+      playSound("bomb");
+      triggerShake(10, 0.28);
+      addShockwave(cx, cy, blastRadius, "#fb923c");
+      spawnParticles(cx, cy, "#fb923c", 22);
+      addFloatingText(cx, cy - 12, "💣 ¡EXPLOSIÓN!", "#fdba74", 0.9);
+
+      gates.splice(index, 1);
+
+      for (let k = gates.length - 1; k >= 0; k--) {
+        const other = gates[k];
+        const ocx = other.x + other.w / 2;
+        const ocy = other.y + other.h / 2;
+        if (Math.hypot(ocx - cx, ocy - cy) <= blastRadius) {
+          other.hp -= 3;
+          other.hitFlash = 0.1;
+          if (other.hp <= 0) {
+            addScore(3 + other.bonus);
+            spawnParticles(ocx, ocy, other.fill, 12);
+            gates.splice(k, 1);
+          } else {
+            const st = getGateStyle(other.hp, other.isBoss, other.isExplosive);
+            other.fill = st.fill;
+            other.stroke = st.stroke;
+          }
+        }
+      }
     }
 
     function loop(now) {
@@ -1220,6 +1285,16 @@
               const mult = getStreakMultiplier();
               const totalPts = (1 + g.bonus) * mult;
 
+              if (g.isExplosive) {
+                addScore(g.bonus * mult + (mult > 1 ? (mult - 1) : 0));
+                if (Math.random() < g.dropChance) {
+                  spawnPowerup(g.x + g.w / 2, g.y + g.h / 2);
+                }
+                updatePowerHud();
+                detonateExplosiveGate(i);
+                break;
+              }
+
               playSound("destroy");
               triggerShake(g.isBoss ? 12 : (g.bonus >= 9 ? 8 : 5), g.isBoss ? 0.35 : (g.bonus >= 9 ? 0.2 : 0.14));
               addScore(g.bonus * mult + (mult > 1 ? (mult - 1) : 0));
@@ -1238,7 +1313,7 @@
               gates.splice(i, 1);
               break;
             } else {
-              const updatedStyle = getGateStyle(g.hp, g.isBoss);
+              const updatedStyle = getGateStyle(g.hp, g.isBoss, g.isExplosive);
               g.fill = updatedStyle.fill;
               g.stroke = updatedStyle.stroke;
               playSound("hit");
@@ -1276,6 +1351,14 @@
         }
       }
 
+      for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const sw = shockwaves[i];
+        sw.life -= dt;
+        const progress = 1 - Math.max(0, sw.life / sw.maxLife);
+        sw.radius = 14 + (sw.maxRadius - 14) * progress;
+        if (sw.life <= 0) shockwaves.splice(i, 1);
+      }
+
       for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
         pt.x += pt.vx * dt;
@@ -1306,6 +1389,18 @@
         ctx.beginPath();
         ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
         ctx.fill();
+      }
+
+      // Ondas expansivas
+      for (const sw of shockwaves) {
+        ctx.save();
+        ctx.strokeStyle = sw.color;
+        ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife) * 0.75;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Campo de imán activo
@@ -1379,7 +1474,7 @@
         ctx.fillText(p.label, p.x, p.y + 1);
       }
 
-      // Compuertas variadas, móviles y Mini-Jefe
+      // Compuertas variadas, explosivas, móviles y Mini-Jefe
       for (const g of gates) {
         ctx.fillStyle = g.hitFlash > 0 ? "#ffffff" : g.fill;
         ctx.fillRect(g.x, g.y, g.w, g.h);
@@ -1402,8 +1497,8 @@
         ctx.font = "bold 16px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        const label = g.isBoss ? `👑 ${g.hp}` : (g.vx !== 0 ? `↔ ${g.hp}` : String(g.hp));
-        ctx.fillText(label, g.x + g.w / 2, g.y + g.h / 2 + (g.isBoss ? 5 : 1));
+        const prefix = g.isBoss ? "👑 " : (g.isExplosive ? "💣 " : (g.vx !== 0 ? "↔ " : ""));
+        ctx.fillText(`${prefix}${g.hp}`, g.x + g.w / 2, g.y + g.h / 2 + (g.isBoss ? 5 : 1));
       }
 
       // Partículas
