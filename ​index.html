@@ -71,6 +71,7 @@
       color: #38bdf8;
       display: none;
       z-index: 5;
+      white-space: nowrap;
     }
     #overlay {
       position: fixed;
@@ -175,7 +176,7 @@
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = "triangle";
-        const baseFreq = activePower ? 660 : 520;
+        const baseFreq = activeWeaponPower ? 660 : 520;
         osc.frequency.setValueAtTime(baseFreq, now);
         osc.frequency.exponentialRampToValueAtTime(170, now + 0.06);
         gain.gain.setValueAtTime(0.08, now);
@@ -223,6 +224,18 @@
           osc.start(start);
           osc.stop(start + 0.12);
         });
+      } else if (type === "shieldBreak") {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(75, now + 0.24);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
       } else if (type === "bomb") {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -284,14 +297,45 @@
     let shakeIntensity = 0;
     const keys = {};
 
-    let activePower = null;
+    let activeWeaponPower = null;
+    let hasShield = false;
+    let magnetTimer = 0;
 
     const POWER_TYPES = [
-      { type: "double", label: "2X", name: "DISPARO DOBLE", color: "#38bdf8", duration: 8 },
+      { type: "double", label: "2X", name: "DISPARO DOBLE",  color: "#38bdf8", duration: 8 },
       { type: "triple", label: "3X", name: "DISPARO TRIPLE", color: "#c084fc", duration: 7 },
-      { type: "rapid",  label: "⚡",  name: "FUEGO RÁPIDO",  color: "#fb923c", duration: 7 },
-      { type: "bomb",   label: "💥", name: "BOMBA",         color: "#4ade80", duration: 0 }
+      { type: "rapid",  label: "⚡", name: "FUEGO RÁPIDO",   color: "#fb923c", duration: 7 },
+      { type: "shield", label: "🛡️", name: "ESCUDO",         color: "#2dd4bf", duration: 0 },
+      { type: "magnet", label: "🧲", name: "IMÁN",           color: "#f472b6", duration: 8 },
+      { type: "bomb",   label: "💥", name: "BOMBA",          color: "#4ade80", duration: 0 }
     ];
+
+    function updatePowerHud() {
+      const parts = [];
+      let accentColor = "#38bdf8";
+
+      if (hasShield) {
+        parts.push("🛡️ ESCUDO");
+        accentColor = "#2dd4bf";
+      }
+      if (magnetTimer > 0) {
+        parts.push("🧲 IMÁN: " + magnetTimer.toFixed(1) + "s");
+        accentColor = "#f472b6";
+      }
+      if (activeWeaponPower) {
+        parts.push(activeWeaponPower.name + ": " + activeWeaponPower.timer.toFixed(1) + "s");
+        accentColor = activeWeaponPower.color;
+      }
+
+      if (parts.length === 0) {
+        powerHud.style.display = "none";
+      } else {
+        powerHud.textContent = parts.join("  •  ");
+        powerHud.style.display = "block";
+        powerHud.style.color = accentColor;
+        powerHud.style.borderColor = accentColor;
+      }
+    }
 
     function getGateStyle(hp) {
       if (hp <= 2) {
@@ -407,8 +451,10 @@
       powerups = [];
       particles = [];
       floatingTexts = [];
-      activePower = null;
-      powerHud.style.display = "none";
+      activeWeaponPower = null;
+      hasShield = false;
+      magnetTimer = 0;
+      updatePowerHud();
       fireTimer = 0;
       spawnTimer = 0.3;
       shakeTime = 0;
@@ -429,7 +475,10 @@
       pauseBtn.textContent = "⏸️";
       triggerShake(10, 0.3);
       playSound("gameover");
-      powerHud.style.display = "none";
+      activeWeaponPower = null;
+      hasShield = false;
+      magnetTimer = 0;
+      updatePowerHud();
       if (score > best) {
         best = score;
         localStorage.setItem("gate_blaster_best", String(best));
@@ -522,22 +571,28 @@
         addFloatingText(width / 2, height * 0.45, "+" + totalBonus + " BOMBA", "#4ade80");
         return;
       }
+
       playSound("powerup");
-      addFloatingText(player.x, player.y - 24, p.name, p.color);
-      activePower = {
-        type: p.type,
-        name: p.name,
-        color: p.color,
-        timer: p.duration
-      };
-      powerHud.style.display = "block";
-      powerHud.style.color = p.color;
-      powerHud.style.borderColor = p.color;
+      addFloatingText(player.x, player.y - 28, p.name, p.color);
+
+      if (p.type === "shield") {
+        hasShield = true;
+      } else if (p.type === "magnet") {
+        magnetTimer = p.duration;
+      } else {
+        activeWeaponPower = {
+          type: p.type,
+          name: p.name,
+          color: p.color,
+          timer: p.duration
+        };
+      }
+      updatePowerHud();
     }
 
     function fireBullets() {
       const topY = player.y - player.h / 2 - 6;
-      const mode = activePower ? activePower.type : "normal";
+      const mode = activeWeaponPower ? activeWeaponPower.type : "normal";
       playSound("shoot");
 
       if (mode === "double") {
@@ -629,19 +684,25 @@
 
       player.x = Math.max(player.w / 2 + 10, Math.min(width - player.w / 2 - 10, player.x));
 
-      if (activePower) {
-        activePower.timer -= dt;
-        if (activePower.timer <= 0) {
-          activePower = null;
-          powerHud.style.display = "none";
-        } else {
-          powerHud.textContent = activePower.name + ": " + activePower.timer.toFixed(1) + "s";
+      let hudNeedsRefresh = false;
+      if (magnetTimer > 0) {
+        magnetTimer = Math.max(0, magnetTimer - dt);
+        hudNeedsRefresh = true;
+      }
+      if (activeWeaponPower) {
+        activeWeaponPower.timer -= dt;
+        if (activeWeaponPower.timer <= 0) {
+          activeWeaponPower = null;
         }
+        hudNeedsRefresh = true;
+      }
+      if (hudNeedsRefresh) {
+        updatePowerHud();
       }
 
       fireTimer -= dt;
       if (fireTimer <= 0) {
-        fireTimer = activePower && activePower.type === "rapid" ? 0.11 : 0.22;
+        fireTimer = activeWeaponPower && activeWeaponPower.type === "rapid" ? 0.11 : 0.22;
         fireBullets();
       }
 
@@ -661,7 +722,16 @@
 
       for (let i = powerups.length - 1; i >= 0; i--) {
         const p = powerups[i];
-        p.y += p.speed * dt;
+        if (magnetTimer > 0) {
+          const dx = player.x - p.x;
+          const dy = player.y - p.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const pullSpeed = 340;
+          p.x += (dx / dist) * pullSpeed * dt;
+          p.y += (dy / dist) * Math.max(p.speed, pullSpeed * 0.85) * dt;
+        } else {
+          p.y += p.speed * dt;
+        }
 
         const playerLeft = player.x - player.w / 2 - p.r;
         const playerRight = player.x + player.w / 2 + p.r;
@@ -729,6 +799,16 @@
           playerTop < g.y + g.h;
 
         if (hitPlayer || g.y + g.h >= height) {
+          if (hasShield) {
+            hasShield = false;
+            updatePowerHud();
+            playSound("shieldBreak");
+            triggerShake(9, 0.25);
+            spawnParticles(g.x + g.w / 2, g.y + g.h / 2, "#2dd4bf", 18);
+            addFloatingText(player.x, player.y - 34, "ESCUDO ROTO", "#2dd4bf");
+            gates.splice(i, 1);
+            continue;
+          }
           gameOver();
           return;
         }
@@ -766,16 +846,41 @@
         ctx.fill();
       }
 
+      // Campo de imán activo
+      if (magnetTimer > 0) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(244, 114, 182, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, 64, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
       // Cañón del jugador
-      const hullColor = activePower ? activePower.color : "#38bdf8";
+      const hullColor = activeWeaponPower ? activeWeaponPower.color : "#38bdf8";
       ctx.fillStyle = hullColor;
       ctx.fillRect(player.x - player.w / 2, player.y - player.h / 2, player.w, player.h);
       ctx.fillStyle = "#e0f2fe";
-      if (activePower && activePower.type === "double") {
+      if (activeWeaponPower && activeWeaponPower.type === "double") {
         ctx.fillRect(player.x - 18, player.y - player.h / 2 - 12, 8, 12);
         ctx.fillRect(player.x + 10, player.y - player.h / 2 - 12, 8, 12);
       } else {
         ctx.fillRect(player.x - 5, player.y - player.h / 2 - 12, 10, 12);
+      }
+
+      // Escudo protector activo
+      if (hasShield) {
+        ctx.save();
+        ctx.strokeStyle = "#2dd4bf";
+        ctx.fillStyle = "rgba(45, 212, 191, 0.14)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, 42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Proyectiles
