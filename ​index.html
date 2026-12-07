@@ -293,6 +293,43 @@
       { type: "bomb",   label: "💥", name: "BOMBA",         color: "#4ade80", duration: 0 }
     ];
 
+    function getGateStyle(hp) {
+      if (hp <= 2) {
+        return {
+          fill: "#ef4444",
+          stroke: "#fca5a5",
+          bonus: 4,
+          dropChance: 0.30,
+          speedMult: 1.08
+        };
+      }
+      if (hp <= 5) {
+        return {
+          fill: "#f97316",
+          stroke: "#fdba74",
+          bonus: 6,
+          dropChance: 0.36,
+          speedMult: 1.0
+        };
+      }
+      if (hp <= 8) {
+        return {
+          fill: "#a855f7",
+          stroke: "#e9d5ff",
+          bonus: 9,
+          dropChance: 0.45,
+          speedMult: 0.90
+        };
+      }
+      return {
+        fill: "#eab308",
+        stroke: "#fef08a",
+        bonus: 14,
+        dropChance: 0.58,
+        speedMult: 0.80
+      };
+    }
+
     function createStars() {
       stars = [];
       const count = Math.min(70, Math.max(30, Math.floor((width * height) / 14000)));
@@ -477,7 +514,7 @@
         let bonus = 0;
         for (const g of gates) {
           bonus += 5;
-          spawnParticles(g.x + g.w / 2, g.y + g.h / 2, "#ef4444", 12);
+          spawnParticles(g.x + g.w / 2, g.y + g.h / 2, g.fill, 12);
         }
         const totalBonus = bonus || 10;
         gates = [];
@@ -518,17 +555,40 @@
     }
 
     function spawnGate() {
-      const gateW = Math.min(130, Math.max(88, width * 0.24));
-      const gateH = 38;
+      const roll = Math.random();
+      const baseHp = 2 + Math.floor(score / 10);
+      let hp = baseHp;
+
+      if (roll < 0.14 && score >= 12) {
+        hp = Math.min(14, Math.max(9, baseHp + 4));
+      } else if (roll < 0.36) {
+        hp = Math.min(10, Math.max(6, baseHp + 2));
+      } else if (roll < 0.65) {
+        hp = Math.min(7, Math.max(3, baseHp));
+      } else {
+        hp = Math.max(1, Math.min(2, baseHp - 1));
+      }
+
+      const style = getGateStyle(hp);
+      const isHeavy = hp >= 9;
+      const gateW = isHeavy
+        ? Math.min(156, Math.max(108, width * 0.29))
+        : Math.min(130, Math.max(88, width * 0.24));
+      const gateH = isHeavy ? 44 : 38;
       const x = Math.random() * (width - gateW - 24) + 12;
-      const hp = Math.min(10, 2 + Math.floor(score / 10));
+      const baseSpeed = 115 + Math.min(135, score * 2.2);
+
       gates.push({
         x,
         y: -gateH,
         w: gateW,
         h: gateH,
         hp,
-        speed: 115 + Math.min(135, score * 2.2)
+        speed: baseSpeed * style.speedMult,
+        fill: style.fill,
+        stroke: style.stroke,
+        bonus: style.bonus,
+        dropChance: style.dropChance
       });
     }
 
@@ -636,16 +696,19 @@
             addScore(1);
             if (g.hp <= 0) {
               playSound("destroy");
-              triggerShake(5, 0.14);
-              addScore(4);
-              addFloatingText(g.x + g.w / 2, g.y + g.h / 2, "+5", "#fde047");
-              spawnParticles(g.x + g.w / 2, g.y + g.h / 2, "#ef4444", 12);
-              if (Math.random() < 0.35) {
+              triggerShake(g.bonus >= 9 ? 8 : 5, g.bonus >= 9 ? 0.2 : 0.14);
+              addScore(g.bonus);
+              addFloatingText(g.x + g.w / 2, g.y + g.h / 2, "+" + (1 + g.bonus), "#fde047");
+              spawnParticles(g.x + g.w / 2, g.y + g.h / 2, g.fill, g.bonus >= 9 ? 18 : 12);
+              if (Math.random() < g.dropChance) {
                 spawnPowerup(g.x + g.w / 2, g.y + g.h / 2);
               }
               gates.splice(i, 1);
               break;
             } else {
+              const updatedStyle = getGateStyle(g.hp);
+              g.fill = updatedStyle.fill;
+              g.stroke = updatedStyle.stroke;
               playSound("hit");
               addFloatingText(b.x, g.y, "+1", "#e2e8f0");
             }
@@ -740,15 +803,15 @@
         ctx.fillText(p.label, p.x, p.y + 1);
       }
 
-      // Compuertas
+      // Compuertas variadas
       for (const g of gates) {
-        ctx.fillStyle = "#ef4444";
+        ctx.fillStyle = g.fill;
         ctx.fillRect(g.x, g.y, g.w, g.h);
-        ctx.strokeStyle = "#fca5a5";
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = g.stroke;
+        ctx.lineWidth = g.bonus >= 9 ? 3 : 2;
         ctx.strokeRect(g.x, g.y, g.w, g.h);
 
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = g.fill === "#eab308" ? "#090d16" : "#ffffff";
         ctx.font = "bold 16px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
