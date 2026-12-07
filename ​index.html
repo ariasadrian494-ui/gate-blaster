@@ -113,13 +113,21 @@
       justify-content: center;
       background: rgba(9, 13, 22, 0.88);
       text-align: center;
-      padding: 20px;
-      gap: 12px;
+      padding: 18px;
+      gap: 10px;
       z-index: 10;
+      overflow-y: auto;
+    }
+    body.theme-glass #overlay,
+    body.theme-glass #legendBox,
+    body.theme-glass .hud-btn,
+    body.theme-glass #powerHud {
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
     h1 {
       margin: 0;
-      font-size: 34px;
+      font-size: 32px;
       letter-spacing: 1px;
       color: #38bdf8;
     }
@@ -127,44 +135,56 @@
       margin: 0;
       max-width: 390px;
       color: #cbd5e1;
-      line-height: 1.4;
-      font-size: 14px;
+      line-height: 1.38;
+      font-size: 13.5px;
     }
     #legendBox {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      padding: 10px 14px;
+      gap: 5px;
+      padding: 8px 12px;
       border-radius: 12px;
       background: rgba(15, 23, 42, 0.78);
       border: 1px solid rgba(148, 163, 184, 0.25);
       max-width: 410px;
-      font-size: 12px;
+      font-size: 11.5px;
       color: #cbd5e1;
     }
     .legend-row {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
     }
     .legend-tag {
-      padding: 2px 7px;
+      padding: 2px 6px;
       border-radius: 6px;
       background: rgba(30, 41, 59, 0.9);
       border: 1px solid rgba(148, 163, 184, 0.25);
       font-weight: 700;
     }
-    #modeSelector {
+    .selector-group {
       display: flex;
-      gap: 8px;
-      margin-top: 2px;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .selector-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #94a3b8;
+      font-weight: 700;
+    }
+    .selector-row {
+      display: flex;
+      gap: 7px;
       flex-wrap: wrap;
       justify-content: center;
     }
-    .mode-btn {
-      padding: 8px 14px;
-      font-size: 13px;
+    .pill-btn {
+      padding: 6px 12px;
+      font-size: 12.5px;
       font-weight: 700;
       border-radius: 999px;
       background: rgba(15, 23, 42, 0.9);
@@ -172,21 +192,32 @@
       color: #cbd5e1;
       cursor: pointer;
     }
-    .mode-btn.active {
+    .pill-btn.active {
       background: rgba(56, 189, 248, 0.18);
       border-color: #38bdf8;
       color: #38bdf8;
+    }
+    .pill-btn.locked {
+      opacity: 0.5;
+      border-style: dashed;
+      cursor: not-allowed;
+    }
+    #unlockHint {
+      font-size: 11.5px;
+      color: #fbbf24;
+      min-height: 15px;
+      font-weight: 600;
     }
     .menu-actions {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       margin-top: 2px;
     }
     #startBtn {
-      padding: 13px 28px;
-      font-size: 17px;
+      padding: 12px 28px;
+      font-size: 16.5px;
       font-weight: 700;
       border: none;
       border-radius: 12px;
@@ -195,8 +226,8 @@
       cursor: pointer;
     }
     #resetBestBtn {
-      padding: 6px 12px;
-      font-size: 12px;
+      padding: 5px 12px;
+      font-size: 11.5px;
       font-weight: 600;
       border-radius: 8px;
       background: transparent;
@@ -209,7 +240,7 @@
       color: #fca5a5;
       background: rgba(239, 68, 68, 0.14);
     }
-    #startBtn:active, .hud-btn:active, .mode-btn:active, #resetBestBtn:active {
+    #startBtn:active, .hud-btn:active, .pill-btn:not(.locked):active, #resetBestBtn:active {
       transform: scale(0.97);
     }
   </style>
@@ -248,11 +279,37 @@
         <span class="legend-tag">↔ Móvil</span>
       </div>
     </div>
-    <div id="modeSelector" aria-label="Ritmo de juego">
-      <button type="button" class="mode-btn" data-mode="chill">Tranquilo</button>
-      <button type="button" class="mode-btn active" data-mode="normal">Normal</button>
-      <button type="button" class="mode-btn" data-mode="arcade">Arcade</button>
+
+    <div id="customSelectors" style="display:flex; flex-direction:column; gap:7px; align-items:center;">
+      <div class="selector-group">
+        <span class="selector-label">Ritmo</span>
+        <div id="modeSelector" class="selector-row" aria-label="Ritmo de juego">
+          <button type="button" class="pill-btn mode-btn" data-mode="chill">Tranquilo</button>
+          <button type="button" class="pill-btn mode-btn active" data-mode="normal">Normal</button>
+          <button type="button" class="pill-btn mode-btn" data-mode="arcade">Arcade</button>
+        </div>
+      </div>
+
+      <div class="selector-group">
+        <span class="selector-label">Estilo visual</span>
+        <div id="visualSelector" class="selector-row" aria-label="Estilo visual">
+          <button type="button" class="pill-btn visual-btn active" data-visual="classic" data-req="0">Clásico</button>
+          <button type="button" class="pill-btn visual-btn" data-visual="glass" data-req="50">💎 Cristal (50 pts)</button>
+          <button type="button" class="pill-btn visual-btn" data-visual="jelly" data-req="120">🍮 Gelatina (120 pts)</button>
+        </div>
+      </div>
+
+      <div class="selector-group">
+        <span class="selector-label">Paquete de sonido</span>
+        <div id="soundSelector" class="selector-row" aria-label="Paquete de sonido">
+          <button type="button" class="pill-btn sound-btn active" data-sound="arcade" data-req="0">🕹️ Arcade</button>
+          <button type="button" class="pill-btn sound-btn" data-sound="glass" data-req="50">🔔 Cristal (50 pts)</button>
+          <button type="button" class="pill-btn sound-btn" data-sound="jelly" data-req="120">🫧 Gelatina (120 pts)</button>
+        </div>
+      </div>
+      <div id="unlockHint"></div>
     </div>
+
     <div class="menu-actions">
       <button id="startBtn">JUGAR</button>
       <button type="button" id="resetBestBtn">Reiniciar récord</button>
@@ -271,14 +328,129 @@
     const powerHud = document.getElementById("powerHud");
     const overlay = document.getElementById("overlay");
     const legendBox = document.getElementById("legendBox");
+    const customSelectors = document.getElementById("customSelectors");
+    const unlockHint = document.getElementById("unlockHint");
     const startBtn = document.getElementById("startBtn");
     const resetBestBtn = document.getElementById("resetBestBtn");
     const muteBtn = document.getElementById("muteBtn");
     const pauseBtn = document.getElementById("pauseBtn");
-    const modeSelector = document.getElementById("modeSelector");
     const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
+    const visualButtons = Array.from(document.querySelectorAll(".visual-btn"));
+    const soundButtons = Array.from(document.querySelectorAll(".sound-btn"));
 
-    // --- Sistema de Audio (Web Audio API) ---
+    const UNLOCK_REQS = {
+      classic: 0,
+      arcade: 0,
+      glass: 50,
+      jelly: 120
+    };
+
+    const VISUAL_LABELS = {
+      classic: "Clásico",
+      glass: "💎 Cristal",
+      jelly: "🍮 Gelatina"
+    };
+
+    const SOUND_LABELS = {
+      arcade: "🕹️ Arcade",
+      glass: "🔔 Cristal",
+      jelly: "🫧 Gelatina"
+    };
+
+    let best = Number(localStorage.getItem("gate_blaster_best") || 0);
+    bestText.textContent = "Récord: " + best;
+
+    // --- Preferencias guardadas y desbloqueo por récord ---
+    let visualTheme = localStorage.getItem("gate_blaster_visual") || "classic";
+    let soundPack = localStorage.getItem("gate_blaster_sound") || "arcade";
+
+    function isUnlocked(key) {
+      return best >= (UNLOCK_REQS[key] || 0);
+    }
+
+    function refreshUnlocksUI() {
+      if (!isUnlocked(visualTheme)) {
+        visualTheme = "classic";
+        localStorage.setItem("gate_blaster_visual", "classic");
+      }
+      if (!isUnlocked(soundPack)) {
+        soundPack = "arcade";
+        localStorage.setItem("gate_blaster_sound", "arcade");
+      }
+
+      visualButtons.forEach((btn) => {
+        const key = btn.dataset.visual;
+        const req = Number(btn.dataset.req || 0);
+        const unlocked = best >= req;
+        btn.classList.toggle("locked", !unlocked);
+        btn.classList.toggle("active", unlocked && key === visualTheme);
+        if (req === 0) {
+          btn.textContent = VISUAL_LABELS[key];
+        } else {
+          btn.textContent = unlocked ? VISUAL_LABELS[key] : `🔒 ${VISUAL_LABELS[key]} (${req} pts)`;
+        }
+      });
+
+      soundButtons.forEach((btn) => {
+        const key = btn.dataset.sound;
+        const req = Number(btn.dataset.req || 0);
+        const unlocked = best >= req;
+        btn.classList.toggle("locked", !unlocked);
+        btn.classList.toggle("active", unlocked && key === soundPack);
+        if (req === 0) {
+          btn.textContent = SOUND_LABELS[key];
+        } else {
+          btn.textContent = unlocked ? SOUND_LABELS[key] : `🔒 ${SOUND_LABELS[key]} (${req} pts)`;
+        }
+      });
+
+      document.body.classList.toggle("theme-glass", visualTheme === "glass");
+      unlockHint.textContent = "";
+    }
+
+    function applyVisualPreference(nextVisual) {
+      if (!isUnlocked(nextVisual)) {
+        const req = UNLOCK_REQS[nextVisual];
+        unlockHint.textContent = `Alcanza un récord de ${req} pts para desbloquear ${VISUAL_LABELS[nextVisual]}.`;
+        return;
+      }
+      visualTheme = nextVisual;
+      localStorage.setItem("gate_blaster_visual", visualTheme);
+      refreshUnlocksUI();
+    }
+
+    function applySoundPreference(nextSound, preview = false) {
+      if (!isUnlocked(nextSound)) {
+        const req = UNLOCK_REQS[nextSound];
+        unlockHint.textContent = `Alcanza un récord de ${req} pts para desbloquear ${SOUND_LABELS[nextSound]}.`;
+        return;
+      }
+      soundPack = nextSound;
+      localStorage.setItem("gate_blaster_sound", soundPack);
+      refreshUnlocksUI();
+      if (preview && !isMuted) {
+        initAudio();
+        playSound("powerup");
+      }
+    }
+
+    visualButtons.forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        applyVisualPreference(btn.dataset.visual);
+      });
+    });
+
+    soundButtons.forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        applySoundPreference(btn.dataset.sound, true);
+      });
+    });
+
+    refreshUnlocksUI();
+
+    // --- Sistema de Audio (Web Audio API con 3 perfiles) ---
     let audioCtx = null;
     let isMuted = false;
     let pulseTimer = 0;
@@ -313,9 +485,9 @@
         pulseStep++;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.035, now);
+        osc.type = soundPack === "glass" ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(soundPack === "glass" ? freq * 2 : freq, now);
+        gain.gain.setValueAtTime(soundPack === "glass" ? 0.025 : 0.035, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -324,61 +496,123 @@
       } else if (type === "shoot") {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = activeWeaponPower && activeWeaponPower.type === "pierce" ? "sawtooth" : "triangle";
-        const baseFreq = activeWeaponPower ? 660 : 520;
-        osc.frequency.setValueAtTime(baseFreq, now);
-        osc.frequency.exponentialRampToValueAtTime(170, now + 0.06);
-        gain.gain.setValueAtTime(0.075, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        if (soundPack === "glass") {
+          osc.type = "sine";
+          const startFreq = activeWeaponPower ? 1280 : 1040;
+          osc.frequency.setValueAtTime(startFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(620, now + 0.055);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        } else if (soundPack === "jelly") {
+          osc.type = "sine";
+          const startFreq = activeWeaponPower ? 320 : 250;
+          osc.frequency.setValueAtTime(startFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(490, now + 0.065);
+          gain.gain.setValueAtTime(0.085, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        } else {
+          osc.type = activeWeaponPower && activeWeaponPower.type === "pierce" ? "sawtooth" : "triangle";
+          const baseFreq = activeWeaponPower ? 660 : 520;
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(170, now + 0.06);
+          gain.gain.setValueAtTime(0.075, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        }
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(now);
-        osc.stop(now + 0.06);
+        osc.stop(now + 0.07);
       } else if (type === "hit") {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(240, now);
-        osc.frequency.exponentialRampToValueAtTime(110, now + 0.05);
-        gain.gain.setValueAtTime(0.085, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        if (soundPack === "glass") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(1480 + Math.random() * 240, now);
+          osc.frequency.exponentialRampToValueAtTime(980, now + 0.07);
+          gain.gain.setValueAtTime(0.075, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        } else if (soundPack === "jelly") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(170, now);
+          osc.frequency.exponentialRampToValueAtTime(340, now + 0.06);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.11);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        } else {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(240, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.05);
+          gain.gain.setValueAtTime(0.085, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        }
         osc.connect(gain);
         gain.connect(audioCtx.destination);
         osc.start(now);
-        osc.stop(now + 0.05);
+        osc.stop(now + 0.12);
       } else if (type === "destroy") {
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(180, now);
-        osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
-        gain.gain.setValueAtTime(0.16, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start(now);
-        osc.stop(now + 0.18);
-      } else if (type === "powerup") {
-        const notes = [523.25, 659.25, 783.99, 1046.5];
-        notes.forEach((freq, idx) => {
+        if (soundPack === "glass") {
+          [1318.5, 1760, 2093].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = "sine";
+            const st = now + idx * 0.025;
+            osc.frequency.setValueAtTime(freq, st);
+            osc.frequency.exponentialRampToValueAtTime(freq * 0.75, st + 0.14);
+            gain.gain.setValueAtTime(0.09, st);
+            gain.gain.exponentialRampToValueAtTime(0.001, st + 0.14);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(st);
+            osc.stop(st + 0.14);
+          });
+        } else if (soundPack === "jelly") {
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
           osc.type = "sine";
-          const start = now + idx * 0.045;
-          osc.frequency.setValueAtTime(freq, start);
-          gain.gain.setValueAtTime(0.11, start);
-          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.12);
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(520, now + 0.14);
+          gain.gain.setValueAtTime(0.17, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
           osc.connect(gain);
           gain.connect(audioCtx.destination);
-          osc.start(start);
-          osc.stop(start + 0.12);
-        });
-      } else if (type === "levelup") {
-        const notes = [440, 554.37, 659.25, 880];
+          osc.start(now);
+          osc.stop(now + 0.16);
+        } else {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(180, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        }
+      } else if (type === "powerup") {
+        const notes = soundPack === "glass"
+          ? [1046.5, 1318.5, 1567.98, 2093]
+          : (soundPack === "jelly" ? [330, 440, 587.33, 783.99] : [523.25, 659.25, 783.99, 1046.5]);
         notes.forEach((freq, idx) => {
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
-          osc.type = "triangle";
+          osc.type = soundPack === "jelly" ? "triangle" : "sine";
+          const start = now + idx * 0.045;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.11, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.13);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.13);
+        });
+      } else if (type === "levelup") {
+        const notes = soundPack === "glass" ? [880, 1108.73, 1318.5, 1760] : [440, 554.37, 659.25, 880];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = soundPack === "glass" ? "sine" : "triangle";
           const start = now + idx * 0.06;
           osc.frequency.setValueAtTime(freq, start);
           gain.gain.setValueAtTime(0.13, start);
@@ -406,8 +640,8 @@
       } else if (type === "shieldBreak") {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = "square";
-        osc.frequency.setValueAtTime(320, now);
+        osc.type = soundPack === "glass" ? "sine" : "square";
+        osc.frequency.setValueAtTime(soundPack === "glass" ? 920 : 320, now);
         osc.frequency.exponentialRampToValueAtTime(75, now + 0.24);
         gain.gain.setValueAtTime(0.14, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
@@ -418,7 +652,7 @@
       } else if (type === "bomb") {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = "sawtooth";
+        osc.type = soundPack === "jelly" ? "sine" : "sawtooth";
         osc.frequency.setValueAtTime(140, now);
         osc.frequency.exponentialRampToValueAtTime(28, now + 0.42);
         gain.gain.setValueAtTime(0.24, now);
@@ -512,10 +746,8 @@
     let paused = false;
     let score = 0;
     let level = 1;
-    let best = Number(localStorage.getItem("gate_blaster_best") || 0);
     let beatRecordThisRun = false;
     let confirmResetBest = false;
-    bestText.textContent = "Récord: " + best;
 
     let streak = 0;
     let maxStreak = 0;
@@ -528,7 +760,8 @@
       w: 54,
       h: 22,
       speed: 440,
-      targetX: null
+      targetX: null,
+      jellyPhase: 0
     };
 
     let bullets = [];
@@ -558,6 +791,26 @@
       { type: "magnet", label: "🧲", name: "IMÁN",               color: "#f472b6", duration: 8 },
       { type: "bomb",   label: "💥", name: "BOMBA",              color: "#4ade80", duration: 0 }
     ];
+
+    function roundRectPath(c, x, y, w, h, r) {
+      const radius = Math.min(r, w / 2, h / 2);
+      c.beginPath();
+      c.moveTo(x + radius, y);
+      c.arcTo(x + w, y, x + w, y + h, radius);
+      c.arcTo(x + w, y + h, x, y + h, radius);
+      c.arcTo(x, y + h, x, y, radius);
+      c.arcTo(x, y, x + w, y, radius);
+      c.closePath();
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace("#", "");
+      const num = parseInt(clean, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
 
     function updateLevelProgress() {
       const cfg = MODES[currentMode];
@@ -596,6 +849,7 @@
       localStorage.setItem("gate_blaster_best", "0");
       bestText.textContent = "Récord: 0";
       resetBestButtonState();
+      refreshUnlocksUI();
     });
 
     function getStreakMultiplier() {
@@ -750,7 +1004,7 @@
       paused = nextPaused;
       if (paused) {
         pauseBtn.textContent = "▶️";
-        modeSelector.style.display = "none";
+        customSelectors.style.display = "none";
         resetBestBtn.style.display = "none";
         legendBox.style.display = "none";
         overlay.querySelector("h1").textContent = "PAUSA";
@@ -804,7 +1058,8 @@
         stroke: style.stroke,
         bonus: style.bonus,
         dropChance: style.dropChance,
-        hitFlash: 0
+        hitFlash: 0,
+        wobble: 0
       });
     }
 
@@ -841,7 +1096,7 @@
       shakeIntensity = 0;
       paused = false;
       pauseBtn.textContent = "⏸️";
-      modeSelector.style.display = "none";
+      customSelectors.style.display = "none";
       resetBestBtn.style.display = "none";
       legendBox.style.display = "none";
       player.x = width / 2;
@@ -871,8 +1126,9 @@
         localStorage.setItem("gate_blaster_best", String(best));
       }
       bestText.textContent = "Récord: " + best;
+      refreshUnlocksUI();
 
-      modeSelector.style.display = "flex";
+      customSelectors.style.display = "flex";
       resetBestBtn.style.display = "inline-block";
       legendBox.style.display = "flex";
       overlay.querySelector("h1").textContent = "FIN DEL JUEGO";
@@ -916,17 +1172,30 @@
       keys[e.key.toLowerCase()] = false;
     });
 
+    function checkRecordUnlocks(prevBest, nextBest) {
+      if (prevBest < 50 && nextBest >= 50) {
+        addFloatingText(width / 2, height * 0.29, "💎 ¡CRISTAL DESBLOQUEADO!", "#38bdf8", 1.35);
+      }
+      if (prevBest < 120 && nextBest >= 120) {
+        addFloatingText(width / 2, height * 0.34, "🍮 ¡GELATINA DESBLOQUEADA!", "#f472b6", 1.35);
+      }
+    }
+
     function addScore(pts, allowLevelCheck = true) {
       score += pts;
       scoreText.textContent = "Puntos: " + score;
       updateLevelProgress();
 
-      if (best > 0 && score > best && !beatRecordThisRun) {
-        beatRecordThisRun = true;
+      if (score > best) {
+        const prevBest = best;
         best = score;
         localStorage.setItem("gate_blaster_best", String(best));
         bestText.textContent = "Récord: " + best;
-        addFloatingText(width / 2, height * 0.22, "¡NUEVO RÉCORD!", "#4ade80", 1.1);
+        checkRecordUnlocks(prevBest, best);
+        if (prevBest > 0 && !beatRecordThisRun) {
+          beatRecordThisRun = true;
+          addFloatingText(width / 2, height * 0.22, "¡NUEVO RÉCORD!", "#4ade80", 1.1);
+        }
       }
 
       if (allowLevelCheck) {
@@ -937,8 +1206,8 @@
           applyLevelTheme(level);
           playSound("levelup");
           const theme = LEVEL_THEMES[(level - 1) % LEVEL_THEMES.length];
-          addFloatingText(width / 2, height * 0.34, `¡NIVEL ${level}! (+10)`, theme.accent, 1.2);
-          spawnParticles(width / 2, height * 0.34, theme.accent, 22);
+          addFloatingText(width / 2, height * 0.39, `¡NIVEL ${level}! (+10)`, theme.accent, 1.2);
+          spawnParticles(width / 2, height * 0.39, theme.accent, 22);
           spawnTimer = Math.max(spawnTimer, 1.15);
           addScore(10, false);
           if (level % 3 === 0) {
@@ -1013,6 +1282,7 @@
     function fireBullets() {
       const topY = player.y - player.h / 2 - 6;
       const mode = activeWeaponPower ? activeWeaponPower.type : "normal";
+      player.jellyPhase = 1;
       playSound("shoot");
 
       if (mode === "double") {
@@ -1079,7 +1349,8 @@
         stroke: style.stroke,
         bonus: style.bonus,
         dropChance: style.dropChance,
-        hitFlash: 0
+        hitFlash: 0,
+        wobble: 0
       });
     }
 
@@ -1105,6 +1376,7 @@
         if (Math.hypot(ocx - cx, ocy - cy) <= blastRadius) {
           other.hp -= 3;
           other.hitFlash = 0.1;
+          other.wobble = 1;
           if (other.hp <= 0) {
             addScore(3 + other.bonus);
             spawnParticles(ocx, ocy, other.fill, 12);
@@ -1118,6 +1390,65 @@
       }
     }
 
+    function drawStyledBox(x, y, w, h, fill, stroke, lineWidth, isFlash, wobbleVal) {
+      ctx.save();
+      let drawX = x;
+      let drawY = y;
+      let drawW = w;
+      let drawH = h;
+
+      if (visualTheme === "jelly") {
+        const stretch = Math.sin(wobbleVal * Math.PI * 3) * wobbleVal * 7;
+        drawW = w + stretch;
+        drawH = h - stretch * 0.55;
+        drawX = x - (drawW - w) / 2;
+        drawY = y - (drawH - h) / 2;
+      }
+
+      if (visualTheme === "glass") {
+        roundRectPath(ctx, drawX, drawY, drawW, drawH, 10);
+        const grad = ctx.createLinearGradient(drawX, drawY, drawX, drawY + drawH);
+        if (isFlash) {
+          grad.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+          grad.addColorStop(1, "rgba(255, 255, 255, 0.65)");
+        } else {
+          grad.addColorStop(0, hexToRgba(fill, 0.58));
+          grad.addColorStop(1, hexToRgba(fill, 0.24));
+        }
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.strokeStyle = isFlash ? "#ffffff" : hexToRgba(stroke, 0.85);
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+
+        roundRectPath(ctx, drawX + 3, drawY + 2, drawW - 6, drawH * 0.38, 7);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+        ctx.fill();
+      } else if (visualTheme === "jelly") {
+        roundRectPath(ctx, drawX, drawY, drawW, drawH, 14);
+        ctx.fillStyle = isFlash ? "#ffffff" : hexToRgba(fill, 0.86);
+        ctx.fill();
+
+        ctx.strokeStyle = isFlash ? "#ffffff" : stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(drawX + drawW * 0.28, drawY + drawH * 0.26, Math.max(6, drawW * 0.16), 3.2, -0.15, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+        ctx.fill();
+      } else {
+        ctx.fillStyle = isFlash ? "#ffffff" : fill;
+        ctx.fillRect(drawX, drawY, drawW, drawH);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lineWidth;
+        ctx.strokeRect(drawX, drawY, drawW, drawH);
+      }
+
+      ctx.restore();
+    }
+
     function loop(now) {
       if (!running || paused) return;
       const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -1125,11 +1456,14 @@
       const cfg = MODES[currentMode];
       const theme = LEVEL_THEMES[(level - 1) % LEVEL_THEMES.length];
 
-      // Pulso ambiental sutil
       pulseTimer -= dt;
       if (pulseTimer <= 0) {
         pulseTimer = Math.max(0.32, 0.56 - (level - 1) * 0.025);
         playSound("pulse");
+      }
+
+      if (player.jellyPhase > 0) {
+        player.jellyPhase = Math.max(0, player.jellyPhase - dt * 5);
       }
 
       for (const st of stars) {
@@ -1249,14 +1583,19 @@
           if (g.x <= 10) {
             g.x = 10;
             g.vx = Math.abs(g.vx);
+            g.wobble = Math.max(g.wobble, 0.5);
           } else if (g.x + g.w >= width - 10) {
             g.x = width - 10 - g.w;
             g.vx = -Math.abs(g.vx);
+            g.wobble = Math.max(g.wobble, 0.5);
           }
         }
 
         if (g.hitFlash > 0) {
           g.hitFlash = Math.max(0, g.hitFlash - dt);
+        }
+        if (g.wobble > 0) {
+          g.wobble = Math.max(0, g.wobble - dt * 3.5);
         }
 
         for (let j = bullets.length - 1; j >= 0; j--) {
@@ -1277,6 +1616,7 @@
 
             g.hp -= 1;
             g.hitFlash = 0.08;
+            g.wobble = 1;
             addScore(1);
             if (g.hp <= 0) {
               streak += 1;
@@ -1383,7 +1723,7 @@
         ctx.translate(dx, dy);
       }
 
-      // Estrellas de fondo con tono del nivel
+      // Estrellas de fondo
       for (const st of stars) {
         ctx.fillStyle = `rgba(${theme.starColor}, ${st.alpha})`;
         ctx.beginPath();
@@ -1417,8 +1757,17 @@
 
       // Cañón del jugador
       const hullColor = activeWeaponPower ? activeWeaponPower.color : theme.accent;
-      ctx.fillStyle = hullColor;
-      ctx.fillRect(player.x - player.w / 2, player.y - player.h / 2, player.w, player.h);
+      drawStyledBox(
+        player.x - player.w / 2,
+        player.y - player.h / 2,
+        player.w,
+        player.h,
+        hullColor,
+        "#e0f2fe",
+        1.8,
+        false,
+        player.jellyPhase
+      );
       ctx.fillStyle = "#e0f2fe";
       if (activeWeaponPower && activeWeaponPower.type === "double") {
         ctx.fillRect(player.x - 18, player.y - player.h / 2 - 12, 8, 12);
@@ -1455,11 +1804,17 @@
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
         ctx.fill();
+        if (visualTheme !== "classic") {
+          ctx.fillStyle = "rgba(255,255,255,0.65)";
+          ctx.beginPath();
+          ctx.arc(b.x - 1.5, b.y - 1.5, b.r * 0.38, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
       // Mejoras especiales cayendo
       for (const p of powerups) {
-        ctx.fillStyle = p.color;
+        ctx.fillStyle = visualTheme === "glass" ? hexToRgba(p.color, 0.65) : p.color;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
@@ -1467,20 +1822,33 @@
         ctx.lineWidth = 2;
         ctx.stroke();
 
-        ctx.fillStyle = "#090d16";
+        if (visualTheme !== "classic") {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
+          ctx.beginPath();
+          ctx.arc(p.x - 4, p.y - 5, p.r * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = visualTheme === "glass" ? "#ffffff" : "#090d16";
         ctx.font = "bold 13px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(p.label, p.x, p.y + 1);
       }
 
-      // Compuertas variadas, explosivas, móviles y Mini-Jefe
+      // Compuertas con estilo Clásico, Cristal o Gelatina
       for (const g of gates) {
-        ctx.fillStyle = g.hitFlash > 0 ? "#ffffff" : g.fill;
-        ctx.fillRect(g.x, g.y, g.w, g.h);
-        ctx.strokeStyle = g.stroke;
-        ctx.lineWidth = g.isBoss ? 3.5 : (g.bonus >= 9 ? 3 : 2);
-        ctx.strokeRect(g.x, g.y, g.w, g.h);
+        drawStyledBox(
+          g.x,
+          g.y,
+          g.w,
+          g.h,
+          g.fill,
+          g.stroke,
+          g.isBoss ? 3.5 : (g.bonus >= 9 ? 3 : 2),
+          g.hitFlash > 0,
+          g.wobble
+        );
 
         if (g.isBoss) {
           const barW = g.w - 16;
@@ -1493,7 +1861,8 @@
           ctx.fillRect(barX, barY, barW * Math.max(0, g.hp / g.maxHp), barH);
         }
 
-        ctx.fillStyle = g.hitFlash > 0 || g.fill === "#eab308" || g.isBoss ? "#090d16" : "#ffffff";
+        const darkText = visualTheme !== "glass" && (g.hitFlash > 0 || g.fill === "#eab308" || g.isBoss);
+        ctx.fillStyle = darkText ? "#090d16" : "#ffffff";
         ctx.font = "bold 16px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -1505,7 +1874,13 @@
       for (const pt of particles) {
         ctx.fillStyle = pt.color;
         ctx.globalAlpha = Math.max(0, pt.life * 2);
-        ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+        if (visualTheme === "classic") {
+          ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+        } else {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.globalAlpha = 1;
       }
 
