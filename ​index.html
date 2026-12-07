@@ -80,7 +80,7 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: rgba(9, 13, 22, 0.82);
+      background: rgba(9, 13, 22, 0.85);
       text-align: center;
       padding: 24px;
       gap: 14px;
@@ -94,13 +94,35 @@
     }
     p {
       margin: 0;
-      max-width: 340px;
+      max-width: 360px;
       color: #cbd5e1;
-      line-height: 1.4;
+      line-height: 1.45;
       font-size: 15px;
     }
+    #modeSelector {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .mode-btn {
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: #38bdf8;
+      color: #38bdf8;
+    }
     #startBtn {
-      margin-top: 8px;
+      margin-top: 6px;
       padding: 14px 28px;
       font-size: 17px;
       font-weight: 700;
@@ -110,7 +132,7 @@
       color: #052e16;
       cursor: pointer;
     }
-    #startBtn:active, .hud-btn:active {
+    #startBtn:active, .hud-btn:active, .mode-btn:active {
       transform: scale(0.97);
     }
   </style>
@@ -129,6 +151,11 @@
   <div id="overlay">
     <h1>GATE BLASTER</h1>
     <p>Desliza para mover tu cañón, destruye compuertas y atrapa las mejoras especiales que caen.</p>
+    <div id="modeSelector" aria-label="Ritmo de juego">
+      <button type="button" class="mode-btn" data-mode="chill">Tranquilo</button>
+      <button type="button" class="mode-btn active" data-mode="normal">Normal</button>
+      <button type="button" class="mode-btn" data-mode="arcade">Arcade</button>
+    </div>
     <button id="startBtn">JUGAR</button>
   </div>
 
@@ -144,6 +171,8 @@
     const startBtn = document.getElementById("startBtn");
     const muteBtn = document.getElementById("muteBtn");
     const pauseBtn = document.getElementById("pauseBtn");
+    const modeSelector = document.getElementById("modeSelector");
+    const modeButtons = Array.from(document.querySelectorAll(".mode-btn"));
 
     // --- Sistema de Audio (Web Audio API) ---
     let audioCtx = null;
@@ -266,6 +295,55 @@
       }
     }
 
+    // --- Modos de Ritmo ---
+    const MODES = {
+      chill: {
+        label: "Tranquilo",
+        speedBase: 92,
+        speedGrowth: 1.7,
+        speedCap: 195,
+        spawnBase: 1.45,
+        spawnMin: 0.72,
+        spawnStep: 0.009,
+        hpDivisor: 14,
+        bossScore: 18
+      },
+      normal: {
+        label: "Normal",
+        speedBase: 115,
+        speedGrowth: 2.2,
+        speedCap: 250,
+        spawnBase: 1.25,
+        spawnMin: 0.55,
+        spawnStep: 0.012,
+        hpDivisor: 10,
+        bossScore: 12
+      },
+      arcade: {
+        label: "Arcade",
+        speedBase: 142,
+        speedGrowth: 2.8,
+        speedCap: 305,
+        spawnBase: 1.02,
+        spawnMin: 0.42,
+        spawnStep: 0.015,
+        hpDivisor: 8,
+        bossScore: 8
+      }
+    };
+
+    let currentMode = "normal";
+
+    modeButtons.forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const next = btn.dataset.mode;
+        if (!MODES[next]) return;
+        currentMode = next;
+        modeButtons.forEach((b) => b.classList.toggle("active", b.dataset.mode === currentMode));
+      });
+    });
+
     // --- Variables del Juego ---
     let width = 0;
     let height = 0;
@@ -273,7 +351,13 @@
     let paused = false;
     let score = 0;
     let best = Number(localStorage.getItem("gate_blaster_best") || 0);
+    let beatRecordThisRun = false;
     bestText.textContent = "Récord: " + best;
+
+    let streak = 0;
+    let maxStreak = 0;
+    let streakTimer = 0;
+    const STREAK_WINDOW = 2.8;
 
     const player = {
       x: 0,
@@ -310,10 +394,21 @@
       { type: "bomb",   label: "💥", name: "BOMBA",          color: "#4ade80", duration: 0 }
     ];
 
+    function getStreakMultiplier() {
+      if (streak >= 10) return 3;
+      if (streak >= 5) return 2;
+      return 1;
+    }
+
     function updatePowerHud() {
       const parts = [];
       let accentColor = "#38bdf8";
 
+      const mult = getStreakMultiplier();
+      if (streak >= 3 && streakTimer > 0) {
+        parts.push(`🔥 RACHA x${streak}` + (mult > 1 ? ` (${mult}X PTS)` : ""));
+        accentColor = "#facc15";
+      }
       if (hasShield) {
         parts.push("🛡️ ESCUDO");
         accentColor = "#2dd4bf";
@@ -421,8 +516,9 @@
       paused = nextPaused;
       if (paused) {
         pauseBtn.textContent = "▶️";
+        modeSelector.style.display = "none";
         overlay.querySelector("h1").textContent = "PAUSA";
-        overlay.querySelector("p").textContent = "Partida pausada. Pulsa continuar para seguir jugando.";
+        overlay.querySelector("p").textContent = `Ritmo: ${MODES[currentMode].label}. Pulsa continuar para seguir jugando.`;
         startBtn.textContent = "CONTINUAR";
         overlay.style.display = "flex";
       } else {
@@ -445,6 +541,10 @@
         return;
       }
       score = 0;
+      beatRecordThisRun = false;
+      streak = 0;
+      maxStreak = 0;
+      streakTimer = 0;
       scoreText.textContent = "Puntos: 0";
       bullets = [];
       gates = [];
@@ -461,6 +561,7 @@
       shakeIntensity = 0;
       paused = false;
       pauseBtn.textContent = "⏸️";
+      modeSelector.style.display = "none";
       player.x = width / 2;
       player.targetX = null;
       running = true;
@@ -478,14 +579,20 @@
       activeWeaponPower = null;
       hasShield = false;
       magnetTimer = 0;
+      streak = 0;
+      streakTimer = 0;
       updatePowerHud();
+
       if (score > best) {
         best = score;
         localStorage.setItem("gate_blaster_best", String(best));
-        bestText.textContent = "Récord: " + best;
       }
+      bestText.textContent = "Récord: " + best;
+
+      modeSelector.style.display = "flex";
       overlay.querySelector("h1").textContent = "FIN DEL JUEGO";
-      overlay.querySelector("p").textContent = "Puntaje final: " + score + ". Toca jugar para intentarlo de nuevo.";
+      overlay.querySelector("p").textContent =
+        `Puntaje: ${score}  •  Récord: ${best}  •  Mejor racha: ${maxStreak}`;
       startBtn.textContent = "REINTENTAR";
       overlay.style.display = "flex";
     }
@@ -527,6 +634,13 @@
     function addScore(pts) {
       score += pts;
       scoreText.textContent = "Puntos: " + score;
+      if (best > 0 && score > best && !beatRecordThisRun) {
+        beatRecordThisRun = true;
+        best = score;
+        localStorage.setItem("gate_blaster_best", String(best));
+        bestText.textContent = "Récord: " + best;
+        addFloatingText(width / 2, height * 0.25, "¡NUEVO RÉCORD!", "#4ade80");
+      }
     }
 
     function spawnParticles(x, y, color, count = 10) {
@@ -610,11 +724,12 @@
     }
 
     function spawnGate() {
+      const cfg = MODES[currentMode];
       const roll = Math.random();
-      const baseHp = 2 + Math.floor(score / 10);
+      const baseHp = 2 + Math.floor(score / cfg.hpDivisor);
       let hp = baseHp;
 
-      if (roll < 0.14 && score >= 12) {
+      if (roll < 0.14 && score >= cfg.bossScore) {
         hp = Math.min(14, Math.max(9, baseHp + 4));
       } else if (roll < 0.36) {
         hp = Math.min(10, Math.max(6, baseHp + 2));
@@ -631,7 +746,7 @@
         : Math.min(130, Math.max(88, width * 0.24));
       const gateH = isHeavy ? 44 : 38;
       const x = Math.random() * (width - gateW - 24) + 12;
-      const baseSpeed = 115 + Math.min(135, score * 2.2);
+      const baseSpeed = cfg.speedBase + Math.min(cfg.speedCap - cfg.speedBase, score * cfg.speedGrowth);
 
       gates.push({
         x,
@@ -651,6 +766,7 @@
       if (!running || paused) return;
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
+      const cfg = MODES[currentMode];
 
       for (const st of stars) {
         st.y += st.speed * dt;
@@ -685,6 +801,14 @@
       player.x = Math.max(player.w / 2 + 10, Math.min(width - player.w / 2 - 10, player.x));
 
       let hudNeedsRefresh = false;
+      if (streak > 0) {
+        streakTimer -= dt;
+        if (streakTimer <= 0) {
+          streak = 0;
+          streakTimer = 0;
+        }
+        hudNeedsRefresh = true;
+      }
       if (magnetTimer > 0) {
         magnetTimer = Math.max(0, magnetTimer - dt);
         hudNeedsRefresh = true;
@@ -708,7 +832,7 @@
 
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
-        spawnTimer = Math.max(0.55, 1.25 - score * 0.012);
+        spawnTimer = Math.max(cfg.spawnMin, cfg.spawnBase - score * cfg.spawnStep);
         spawnGate();
       }
 
@@ -765,14 +889,26 @@
             g.hp -= 1;
             addScore(1);
             if (g.hp <= 0) {
+              streak += 1;
+              if (streak > maxStreak) maxStreak = streak;
+              streakTimer = STREAK_WINDOW;
+              const mult = getStreakMultiplier();
+              const totalPts = (1 + g.bonus) * mult;
+
               playSound("destroy");
               triggerShake(g.bonus >= 9 ? 8 : 5, g.bonus >= 9 ? 0.2 : 0.14);
-              addScore(g.bonus);
-              addFloatingText(g.x + g.w / 2, g.y + g.h / 2, "+" + (1 + g.bonus), "#fde047");
+              addScore(g.bonus * mult + (mult > 1 ? (mult - 1) : 0));
+              addFloatingText(
+                g.x + g.w / 2,
+                g.y + g.h / 2,
+                "+" + totalPts + (mult > 1 ? ` (${mult}X)` : ""),
+                mult > 1 ? "#facc15" : "#fde047"
+              );
               spawnParticles(g.x + g.w / 2, g.y + g.h / 2, g.fill, g.bonus >= 9 ? 18 : 12);
               if (Math.random() < g.dropChance) {
                 spawnPowerup(g.x + g.w / 2, g.y + g.h / 2);
               }
+              updatePowerHud();
               gates.splice(i, 1);
               break;
             } else {
