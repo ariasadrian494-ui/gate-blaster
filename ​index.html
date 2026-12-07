@@ -20,6 +20,7 @@
       background: #090d16;
       font-family: system-ui, -apple-system, sans-serif;
       color: #f8fafc;
+      transition: background-color 0.8s ease;
     }
     canvas {
       display: block;
@@ -40,6 +41,20 @@
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
       z-index: 5;
     }
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    #levelBadge {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #38bdf8;
+      font-size: 13px;
+      font-weight: 800;
+    }
     .hud-right {
       display: flex;
       align-items: center;
@@ -58,7 +73,7 @@
     }
     #powerHud {
       position: fixed;
-      top: 48px;
+      top: 50px;
       left: 50%;
       transform: translateX(-50%);
       pointer-events: none;
@@ -160,7 +175,10 @@
 </head>
 <body>
   <div id="hud">
-    <div id="scoreText">Puntos: 0</div>
+    <div class="hud-left">
+      <div id="scoreText">Puntos: 0</div>
+      <div id="levelBadge">Nivel 1</div>
+    </div>
     <div class="hud-right">
       <div id="bestText">Récord: 0</div>
       <button id="pauseBtn" class="hud-btn" title="Pausar / Reanudar">⏸️</button>
@@ -171,7 +189,7 @@
 
   <div id="overlay">
     <h1>GATE BLASTER</h1>
-    <p>Desliza o usa A/D / Flechas para mover tu cañón, destruye compuertas y atrapa las mejoras que caen.</p>
+    <p>Desliza o usa A/D / Flechas para mover tu cañón, destruye compuertas y sube de nivel.</p>
     <div id="modeSelector" aria-label="Ritmo de juego">
       <button type="button" class="mode-btn" data-mode="chill">Tranquilo</button>
       <button type="button" class="mode-btn active" data-mode="normal">Normal</button>
@@ -189,6 +207,7 @@
     const canvas = document.getElementById("game");
     const ctx = canvas.getContext("2d");
     const scoreText = document.getElementById("scoreText");
+    const levelBadge = document.getElementById("levelBadge");
     const bestText = document.getElementById("bestText");
     const powerHud = document.getElementById("powerHud");
     const overlay = document.getElementById("overlay");
@@ -278,6 +297,21 @@
           osc.start(start);
           osc.stop(start + 0.12);
         });
+      } else if (type === "levelup") {
+        const notes = [440, 554.37, 659.25, 880];
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          const start = now + idx * 0.06;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.13, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(start);
+          osc.stop(start + 0.18);
+        });
       } else if (type === "shieldBreak") {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -320,7 +354,7 @@
       }
     }
 
-    // --- Modos de Ritmo ---
+    // --- Modos de Ritmo y Temas de Nivel ---
     const MODES = {
       chill: {
         label: "Tranquilo",
@@ -331,7 +365,8 @@
         spawnMin: 0.72,
         spawnStep: 0.009,
         hpDivisor: 14,
-        bossScore: 18
+        bossScore: 18,
+        pointsPerLevel: 75
       },
       normal: {
         label: "Normal",
@@ -342,7 +377,8 @@
         spawnMin: 0.55,
         spawnStep: 0.012,
         hpDivisor: 10,
-        bossScore: 12
+        bossScore: 12,
+        pointsPerLevel: 60
       },
       arcade: {
         label: "Arcade",
@@ -353,9 +389,18 @@
         spawnMin: 0.42,
         spawnStep: 0.015,
         hpDivisor: 8,
-        bossScore: 8
+        bossScore: 8,
+        pointsPerLevel: 50
       }
     };
+
+    const LEVEL_THEMES = [
+      { bg: "#090d16", accent: "#38bdf8", starColor: "148, 163, 184" },
+      { bg: "#0d0b1e", accent: "#a855f7", starColor: "192, 132, 252" },
+      { bg: "#071514", accent: "#2dd4bf", starColor: "94, 234, 212" },
+      { bg: "#170d0a", accent: "#fb923c", starColor: "253, 186, 116" },
+      { bg: "#160912", accent: "#f472b6", starColor: "249, 168, 212" }
+    ];
 
     let currentMode = "normal";
 
@@ -375,6 +420,7 @@
     let running = false;
     let paused = false;
     let score = 0;
+    let level = 1;
     let best = Number(localStorage.getItem("gate_blaster_best") || 0);
     let beatRecordThisRun = false;
     let confirmResetBest = false;
@@ -419,6 +465,14 @@
       { type: "magnet", label: "🧲", name: "IMÁN",           color: "#f472b6", duration: 8 },
       { type: "bomb",   label: "💥", name: "BOMBA",          color: "#4ade80", duration: 0 }
     ];
+
+    function applyLevelTheme(lvl) {
+      const theme = LEVEL_THEMES[(lvl - 1) % LEVEL_THEMES.length];
+      document.body.style.backgroundColor = theme.bg;
+      levelBadge.textContent = "Nivel " + lvl;
+      levelBadge.style.color = theme.accent;
+      levelBadge.style.borderColor = theme.accent;
+    }
 
     function resetBestButtonState() {
       confirmResetBest = false;
@@ -547,14 +601,14 @@
       shakeTime = Math.max(shakeTime, duration);
     }
 
-    function addFloatingText(x, y, text, color = "#f8fafc") {
+    function addFloatingText(x, y, text, color = "#f8fafc", life = 0.65) {
       floatingTexts.push({
         x,
         y,
         text,
         color,
-        life: 0.65,
-        maxLife: 0.65
+        life,
+        maxLife: life
       });
     }
 
@@ -567,7 +621,7 @@
         resetBestBtn.style.display = "none";
         overlay.querySelector("h1").textContent = "PAUSA";
         overlay.querySelector("p").textContent =
-          reasonText || `Ritmo: ${MODES[currentMode].label}. Pulsa continuar o Espacio para seguir jugando.`;
+          reasonText || `Nivel ${level} • Ritmo: ${MODES[currentMode].label}. Pulsa continuar para seguir.`;
         startBtn.textContent = "CONTINUAR";
         overlay.style.display = "flex";
       } else {
@@ -598,6 +652,8 @@
         return;
       }
       score = 0;
+      level = 1;
+      applyLevelTheme(1);
       beatRecordThisRun = false;
       streak = 0;
       maxStreak = 0;
@@ -652,7 +708,7 @@
       resetBestBtn.style.display = "inline-block";
       overlay.querySelector("h1").textContent = "FIN DEL JUEGO";
       overlay.querySelector("p").textContent =
-        `Puntaje: ${score}  •  Récord: ${best}  •  Mejor racha: ${maxStreak}`;
+        `Nivel: ${level}  •  Puntaje: ${score}  •  Mejor racha: ${maxStreak}`;
       startBtn.textContent = "REINTENTAR";
       overlay.style.display = "flex";
     }
@@ -691,15 +747,31 @@
       keys[e.key.toLowerCase()] = false;
     });
 
-    function addScore(pts) {
+    function addScore(pts, allowLevelCheck = true) {
       score += pts;
       scoreText.textContent = "Puntos: " + score;
+
       if (best > 0 && score > best && !beatRecordThisRun) {
         beatRecordThisRun = true;
         best = score;
         localStorage.setItem("gate_blaster_best", String(best));
         bestText.textContent = "Récord: " + best;
-        addFloatingText(width / 2, height * 0.25, "¡NUEVO RÉCORD!", "#4ade80");
+        addFloatingText(width / 2, height * 0.22, "¡NUEVO RÉCORD!", "#4ade80", 1.1);
+      }
+
+      if (allowLevelCheck) {
+        const cfg = MODES[currentMode];
+        const nextLevel = 1 + Math.floor(score / cfg.pointsPerLevel);
+        if (nextLevel > level) {
+          level = nextLevel;
+          applyLevelTheme(level);
+          playSound("levelup");
+          const theme = LEVEL_THEMES[(level - 1) % LEVEL_THEMES.length];
+          addFloatingText(width / 2, height * 0.34, `¡NIVEL ${level}! (+10)`, theme.accent, 1.2);
+          spawnParticles(width / 2, height * 0.34, theme.accent, 22);
+          spawnTimer = Math.max(spawnTimer, 0.85);
+          addScore(10, false);
+        }
       }
     }
 
@@ -786,13 +858,14 @@
     function spawnGate() {
       const cfg = MODES[currentMode];
       const roll = Math.random();
+      const levelBonusChance = Math.min(0.14, (level - 1) * 0.025);
       const baseHp = 2 + Math.floor(score / cfg.hpDivisor);
       let hp = baseHp;
 
-      if (roll < 0.14 && score >= cfg.bossScore) {
-        hp = Math.min(14, Math.max(9, baseHp + 4));
-      } else if (roll < 0.36) {
-        hp = Math.min(10, Math.max(6, baseHp + 2));
+      if (roll < 0.12 + levelBonusChance && score >= cfg.bossScore) {
+        hp = Math.min(15, Math.max(9, baseHp + 4));
+      } else if (roll < 0.35 + levelBonusChance) {
+        hp = Math.min(11, Math.max(6, baseHp + 2));
       } else if (roll < 0.65) {
         hp = Math.min(7, Math.max(3, baseHp));
       } else {
@@ -828,9 +901,10 @@
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       const cfg = MODES[currentMode];
+      const theme = LEVEL_THEMES[(level - 1) % LEVEL_THEMES.length];
 
       for (const st of stars) {
-        st.y += st.speed * dt;
+        st.y += (st.speed + (level - 1) * 6) * dt;
         if (st.y > height) {
           st.y = -4;
           st.x = Math.random() * width;
@@ -1042,9 +1116,9 @@
         ctx.translate(dx, dy);
       }
 
-      // Estrellas de fondo
+      // Estrellas de fondo con tono del nivel
       for (const st of stars) {
-        ctx.fillStyle = `rgba(148, 163, 184, ${st.alpha})`;
+        ctx.fillStyle = `rgba(${theme.starColor}, ${st.alpha})`;
         ctx.beginPath();
         ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
         ctx.fill();
@@ -1063,7 +1137,7 @@
       }
 
       // Cañón del jugador
-      const hullColor = activeWeaponPower ? activeWeaponPower.color : "#38bdf8";
+      const hullColor = activeWeaponPower ? activeWeaponPower.color : theme.accent;
       ctx.fillStyle = hullColor;
       ctx.fillRect(player.x - player.w / 2, player.y - player.h / 2, player.w, player.h);
       ctx.fillStyle = "#e0f2fe";
