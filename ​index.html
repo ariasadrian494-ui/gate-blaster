@@ -43,9 +43,9 @@
     .hud-right {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
-    #muteBtn {
+    .hud-btn {
       pointer-events: auto;
       margin: 0;
       padding: 6px 10px;
@@ -109,7 +109,7 @@
       color: #052e16;
       cursor: pointer;
     }
-    #startBtn:active, #muteBtn:active {
+    #startBtn:active, .hud-btn:active {
       transform: scale(0.97);
     }
   </style>
@@ -119,7 +119,8 @@
     <div id="scoreText">Puntos: 0</div>
     <div class="hud-right">
       <div id="bestText">Récord: 0</div>
-      <button id="muteBtn" title="Silenciar / Activar sonido">🔊</button>
+      <button id="pauseBtn" class="hud-btn" title="Pausar / Reanudar">⏸️</button>
+      <button id="muteBtn" class="hud-btn" title="Silenciar / Activar sonido">🔊</button>
     </div>
   </div>
   <div id="powerHud"></div>
@@ -141,6 +142,7 @@
     const overlay = document.getElementById("overlay");
     const startBtn = document.getElementById("startBtn");
     const muteBtn = document.getElementById("muteBtn");
+    const pauseBtn = document.getElementById("pauseBtn");
 
     // --- Sistema de Audio (Web Audio API) ---
     let audioCtx = null;
@@ -255,6 +257,7 @@
     let width = 0;
     let height = 0;
     let running = false;
+    let paused = false;
     let score = 0;
     let best = Number(localStorage.getItem("gate_blaster_best") || 0);
     bestText.textContent = "Récord: " + best;
@@ -272,9 +275,13 @@
     let gates = [];
     let powerups = [];
     let particles = [];
+    let floatingTexts = [];
+    let stars = [];
     let fireTimer = 0;
     let spawnTimer = 0;
     let lastTime = 0;
+    let shakeTime = 0;
+    let shakeIntensity = 0;
     const keys = {};
 
     let activePower = null;
@@ -286,29 +293,91 @@
       { type: "bomb",   label: "💥", name: "BOMBA",         color: "#4ade80", duration: 0 }
     ];
 
+    function createStars() {
+      stars = [];
+      const count = Math.min(70, Math.max(30, Math.floor((width * height) / 14000)));
+      for (let i = 0; i < count; i++) {
+        stars.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: 0.8 + Math.random() * 1.6,
+          speed: 35 + Math.random() * 75,
+          alpha: 0.25 + Math.random() * 0.55
+        });
+      }
+    }
+
     function resize() {
       width = canvas.width = window.innerWidth;
       height = canvas.height = window.innerHeight;
       player.y = height - 86;
       if (!player.x) player.x = width / 2;
       player.x = Math.max(player.w / 2 + 10, Math.min(width - player.w / 2 - 10, player.x));
+      createStars();
     }
 
     window.addEventListener("resize", resize);
     resize();
 
+    function triggerShake(intensity, duration) {
+      shakeIntensity = Math.max(shakeIntensity, intensity);
+      shakeTime = Math.max(shakeTime, duration);
+    }
+
+    function addFloatingText(x, y, text, color = "#f8fafc") {
+      floatingTexts.push({
+        x,
+        y,
+        text,
+        color,
+        life: 0.65,
+        maxLife: 0.65
+      });
+    }
+
+    function setPaused(nextPaused) {
+      if (!running) return;
+      paused = nextPaused;
+      if (paused) {
+        pauseBtn.textContent = "▶️";
+        overlay.querySelector("h1").textContent = "PAUSA";
+        overlay.querySelector("p").textContent = "Partida pausada. Pulsa continuar para seguir jugando.";
+        startBtn.textContent = "CONTINUAR";
+        overlay.style.display = "flex";
+      } else {
+        pauseBtn.textContent = "⏸️";
+        overlay.style.display = "none";
+        lastTime = performance.now();
+        requestAnimationFrame(loop);
+      }
+    }
+
+    pauseBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (running) setPaused(!paused);
+    });
+
     function startGame() {
       initAudio();
+      if (running && paused) {
+        setPaused(false);
+        return;
+      }
       score = 0;
       scoreText.textContent = "Puntos: 0";
       bullets = [];
       gates = [];
       powerups = [];
       particles = [];
+      floatingTexts = [];
       activePower = null;
       powerHud.style.display = "none";
       fireTimer = 0;
       spawnTimer = 0.3;
+      shakeTime = 0;
+      shakeIntensity = 0;
+      paused = false;
+      pauseBtn.textContent = "⏸️";
       player.x = width / 2;
       player.targetX = null;
       running = true;
@@ -319,6 +388,9 @@
 
     function gameOver() {
       running = false;
+      paused = false;
+      pauseBtn.textContent = "⏸️";
+      triggerShake(10, 0.3);
       playSound("gameover");
       powerHud.style.display = "none";
       if (score > best) {
@@ -339,22 +411,26 @@
     }
 
     canvas.addEventListener("pointerdown", (e) => {
-      if (!running) return;
+      if (!running || paused) return;
       initAudio();
       setPointerX(e.clientX);
     });
 
     canvas.addEventListener("pointermove", (e) => {
-      if (!running) return;
+      if (!running || paused) return;
       if (e.buttons > 0 || e.pointerType === "touch") {
         setPointerX(e.clientX);
       }
     });
 
     window.addEventListener("keydown", (e) => {
-      keys[e.key.toLowerCase()] = true;
-      if (["arrowleft", "arrowright", " "].includes(e.key.toLowerCase())) {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (["arrowleft", "arrowright", " "].includes(k)) {
         e.preventDefault();
+      }
+      if ((k === "p" || k === "escape") && running) {
+        setPaused(!paused);
       }
     });
 
@@ -397,16 +473,20 @@
       spawnParticles(player.x, player.y, p.color, 16);
       if (p.type === "bomb") {
         playSound("bomb");
+        triggerShake(11, 0.32);
         let bonus = 0;
         for (const g of gates) {
           bonus += 5;
           spawnParticles(g.x + g.w / 2, g.y + g.h / 2, "#ef4444", 12);
         }
+        const totalBonus = bonus || 10;
         gates = [];
-        addScore(bonus || 10);
+        addScore(totalBonus);
+        addFloatingText(width / 2, height * 0.45, "+" + totalBonus + " BOMBA", "#4ade80");
         return;
       }
       playSound("powerup");
+      addFloatingText(player.x, player.y - 24, p.name, p.color);
       activePower = {
         type: p.type,
         name: p.name,
@@ -453,9 +533,22 @@
     }
 
     function loop(now) {
-      if (!running) return;
+      if (!running || paused) return;
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
+
+      for (const st of stars) {
+        st.y += st.speed * dt;
+        if (st.y > height) {
+          st.y = -4;
+          st.x = Math.random() * width;
+        }
+      }
+
+      if (shakeTime > 0) {
+        shakeTime = Math.max(0, shakeTime - dt);
+        if (shakeTime === 0) shakeIntensity = 0;
+      }
 
       let moveDir = 0;
       if (keys["arrowleft"] || keys["a"]) moveDir -= 1;
@@ -543,8 +636,10 @@
             addScore(1);
             if (g.hp <= 0) {
               playSound("destroy");
+              triggerShake(5, 0.14);
               addScore(4);
-              spawnParticles(g.x + g.w / 2, g.y + g.h / 2, "#ef4444", 10);
+              addFloatingText(g.x + g.w / 2, g.y + g.h / 2, "+5", "#fde047");
+              spawnParticles(g.x + g.w / 2, g.y + g.h / 2, "#ef4444", 12);
               if (Math.random() < 0.35) {
                 spawnPowerup(g.x + g.w / 2, g.y + g.h / 2);
               }
@@ -552,6 +647,7 @@
               break;
             } else {
               playSound("hit");
+              addFloatingText(b.x, g.y, "+1", "#e2e8f0");
             }
           }
         }
@@ -583,7 +679,29 @@
         if (pt.life <= 0) particles.splice(i, 1);
       }
 
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 42 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+      }
+
       ctx.clearRect(0, 0, width, height);
+
+      ctx.save();
+      if (shakeTime > 0 && shakeIntensity > 0) {
+        const dx = (Math.random() - 0.5) * 2 * shakeIntensity;
+        const dy = (Math.random() - 0.5) * 2 * shakeIntensity;
+        ctx.translate(dx, dy);
+      }
+
+      // Estrellas de fondo
+      for (const st of stars) {
+        ctx.fillStyle = `rgba(148, 163, 184, ${st.alpha})`;
+        ctx.beginPath();
+        ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Cañón del jugador
       const hullColor = activePower ? activePower.color : "#38bdf8";
@@ -644,6 +762,19 @@
         ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
         ctx.globalAlpha = 1;
       }
+
+      // Números y avisos flotantes
+      for (const ft of floatingTexts) {
+        ctx.fillStyle = ft.color;
+        ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        ctx.font = "bold 14px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
 
       requestAnimationFrame(loop);
     }
