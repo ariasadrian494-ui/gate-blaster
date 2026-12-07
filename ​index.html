@@ -94,7 +94,7 @@
     }
     p {
       margin: 0;
-      max-width: 360px;
+      max-width: 380px;
       color: #cbd5e1;
       line-height: 1.45;
       font-size: 15px;
@@ -121,8 +121,14 @@
       border-color: #38bdf8;
       color: #38bdf8;
     }
+    .menu-actions {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
     #startBtn {
-      margin-top: 6px;
       padding: 14px 28px;
       font-size: 17px;
       font-weight: 700;
@@ -132,7 +138,22 @@
       color: #052e16;
       cursor: pointer;
     }
-    #startBtn:active, .hud-btn:active, .mode-btn:active {
+    #resetBestBtn {
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #94a3b8;
+      cursor: pointer;
+    }
+    #resetBestBtn.confirm {
+      border-color: #ef4444;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.14);
+    }
+    #startBtn:active, .hud-btn:active, .mode-btn:active, #resetBestBtn:active {
       transform: scale(0.97);
     }
   </style>
@@ -150,13 +171,16 @@
 
   <div id="overlay">
     <h1>GATE BLASTER</h1>
-    <p>Desliza para mover tu cañón, destruye compuertas y atrapa las mejoras especiales que caen.</p>
+    <p>Desliza o usa A/D / Flechas para mover tu cañón, destruye compuertas y atrapa las mejoras que caen.</p>
     <div id="modeSelector" aria-label="Ritmo de juego">
       <button type="button" class="mode-btn" data-mode="chill">Tranquilo</button>
       <button type="button" class="mode-btn active" data-mode="normal">Normal</button>
       <button type="button" class="mode-btn" data-mode="arcade">Arcade</button>
     </div>
-    <button id="startBtn">JUGAR</button>
+    <div class="menu-actions">
+      <button id="startBtn">JUGAR</button>
+      <button type="button" id="resetBestBtn">Reiniciar récord</button>
+    </div>
   </div>
 
   <canvas id="game"></canvas>
@@ -169,6 +193,7 @@
     const powerHud = document.getElementById("powerHud");
     const overlay = document.getElementById("overlay");
     const startBtn = document.getElementById("startBtn");
+    const resetBestBtn = document.getElementById("resetBestBtn");
     const muteBtn = document.getElementById("muteBtn");
     const pauseBtn = document.getElementById("pauseBtn");
     const modeSelector = document.getElementById("modeSelector");
@@ -352,6 +377,7 @@
     let score = 0;
     let best = Number(localStorage.getItem("gate_blaster_best") || 0);
     let beatRecordThisRun = false;
+    let confirmResetBest = false;
     bestText.textContent = "Récord: " + best;
 
     let streak = 0;
@@ -393,6 +419,27 @@
       { type: "magnet", label: "🧲", name: "IMÁN",           color: "#f472b6", duration: 8 },
       { type: "bomb",   label: "💥", name: "BOMBA",          color: "#4ade80", duration: 0 }
     ];
+
+    function resetBestButtonState() {
+      confirmResetBest = false;
+      resetBestBtn.textContent = "Reiniciar récord";
+      resetBestBtn.classList.remove("confirm");
+    }
+
+    resetBestBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (!confirmResetBest) {
+        confirmResetBest = true;
+        resetBestBtn.textContent = "¿Seguro? Pulsa de nuevo";
+        resetBestBtn.classList.add("confirm");
+        return;
+      }
+      best = 0;
+      beatRecordThisRun = false;
+      localStorage.setItem("gate_blaster_best", "0");
+      bestText.textContent = "Récord: 0";
+      resetBestButtonState();
+    });
 
     function getStreakMultiplier() {
       if (streak >= 10) return 3;
@@ -471,7 +518,7 @@
 
     function createStars() {
       stars = [];
-      const count = Math.min(70, Math.max(30, Math.floor((width * height) / 14000)));
+      const count = Math.min(80, Math.max(35, Math.floor((width * height) / 13000)));
       for (let i = 0; i < count; i++) {
         stars.push({
           x: Math.random() * width,
@@ -511,23 +558,32 @@
       });
     }
 
-    function setPaused(nextPaused) {
+    function setPaused(nextPaused, reasonText = null) {
       if (!running) return;
       paused = nextPaused;
       if (paused) {
         pauseBtn.textContent = "▶️";
         modeSelector.style.display = "none";
+        resetBestBtn.style.display = "none";
         overlay.querySelector("h1").textContent = "PAUSA";
-        overlay.querySelector("p").textContent = `Ritmo: ${MODES[currentMode].label}. Pulsa continuar para seguir jugando.`;
+        overlay.querySelector("p").textContent =
+          reasonText || `Ritmo: ${MODES[currentMode].label}. Pulsa continuar o Espacio para seguir jugando.`;
         startBtn.textContent = "CONTINUAR";
         overlay.style.display = "flex";
       } else {
         pauseBtn.textContent = "⏸️";
+        resetBestButtonState();
         overlay.style.display = "none";
         lastTime = performance.now();
         requestAnimationFrame(loop);
       }
     }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && running && !paused) {
+        setPaused(true, "Juego pausado automáticamente al cambiar de pestaña.");
+      }
+    });
 
     pauseBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -536,6 +592,7 @@
 
     function startGame() {
       initAudio();
+      resetBestButtonState();
       if (running && paused) {
         setPaused(false);
         return;
@@ -562,6 +619,7 @@
       paused = false;
       pauseBtn.textContent = "⏸️";
       modeSelector.style.display = "none";
+      resetBestBtn.style.display = "none";
       player.x = width / 2;
       player.targetX = null;
       running = true;
@@ -574,6 +632,7 @@
       running = false;
       paused = false;
       pauseBtn.textContent = "⏸️";
+      resetBestButtonState();
       triggerShake(10, 0.3);
       playSound("gameover");
       activeWeaponPower = null;
@@ -590,6 +649,7 @@
       bestText.textContent = "Récord: " + best;
 
       modeSelector.style.display = "flex";
+      resetBestBtn.style.display = "inline-block";
       overlay.querySelector("h1").textContent = "FIN DEL JUEGO";
       overlay.querySelector("p").textContent =
         `Puntaje: ${score}  •  Récord: ${best}  •  Mejor racha: ${maxStreak}`;
@@ -622,7 +682,7 @@
       if (["arrowleft", "arrowright", " "].includes(k)) {
         e.preventDefault();
       }
-      if ((k === "p" || k === "escape") && running) {
+      if ((k === "p" || k === "escape" || k === " ") && running) {
         setPaused(!paused);
       }
     });
@@ -710,16 +770,16 @@
       playSound("shoot");
 
       if (mode === "double") {
-        bullets.push({ x: player.x - 14, y: topY, vx: 0, vy: -580, r: 6, color: "#38bdf8" });
-        bullets.push({ x: player.x + 14, y: topY, vx: 0, vy: -580, r: 6, color: "#38bdf8" });
+        bullets.push({ x: player.x - 14, y: topY, vx: 0, vy: -580, r: 6, color: "#38bdf8", trail: [] });
+        bullets.push({ x: player.x + 14, y: topY, vx: 0, vy: -580, r: 6, color: "#38bdf8", trail: [] });
       } else if (mode === "triple") {
-        bullets.push({ x: player.x, y: topY, vx: 0, vy: -590, r: 6, color: "#c084fc" });
-        bullets.push({ x: player.x - 12, y: topY, vx: -85, vy: -575, r: 6, color: "#c084fc" });
-        bullets.push({ x: player.x + 12, y: topY, vx: 85, vy: -575, r: 6, color: "#c084fc" });
+        bullets.push({ x: player.x, y: topY, vx: 0, vy: -590, r: 6, color: "#c084fc", trail: [] });
+        bullets.push({ x: player.x - 12, y: topY, vx: -85, vy: -575, r: 6, color: "#c084fc", trail: [] });
+        bullets.push({ x: player.x + 12, y: topY, vx: 85, vy: -575, r: 6, color: "#c084fc", trail: [] });
       } else if (mode === "rapid") {
-        bullets.push({ x: player.x, y: topY, vx: 0, vy: -640, r: 6, color: "#fb923c" });
+        bullets.push({ x: player.x, y: topY, vx: 0, vy: -640, r: 6, color: "#fb923c", trail: [] });
       } else {
-        bullets.push({ x: player.x, y: topY, vx: 0, vy: -560, r: 6, color: "#facc15" });
+        bullets.push({ x: player.x, y: topY, vx: 0, vy: -560, r: 6, color: "#facc15", trail: [] });
       }
     }
 
@@ -758,7 +818,8 @@
         fill: style.fill,
         stroke: style.stroke,
         bonus: style.bonus,
-        dropChance: style.dropChance
+        dropChance: style.dropChance,
+        hitFlash: 0
       });
     }
 
@@ -837,9 +898,12 @@
       }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
-        bullets[i].x += bullets[i].vx * dt;
-        bullets[i].y += bullets[i].vy * dt;
-        if (bullets[i].y < -20 || bullets[i].x < -20 || bullets[i].x > width + 20) {
+        const b = bullets[i];
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 4) b.trail.shift();
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        if (b.y < -20 || b.x < -20 || b.x > width + 20) {
           bullets.splice(i, 1);
         }
       }
@@ -876,6 +940,9 @@
       for (let i = gates.length - 1; i >= 0; i--) {
         const g = gates[i];
         g.y += g.speed * dt;
+        if (g.hitFlash > 0) {
+          g.hitFlash = Math.max(0, g.hitFlash - dt);
+        }
 
         for (let j = bullets.length - 1; j >= 0; j--) {
           const b = bullets[j];
@@ -887,6 +954,7 @@
           ) {
             bullets.splice(j, 1);
             g.hp -= 1;
+            g.hitFlash = 0.08;
             addScore(1);
             if (g.hp <= 0) {
               streak += 1;
@@ -1019,8 +1087,17 @@
         ctx.restore();
       }
 
-      // Proyectiles
+      // Proyectiles con estela
       for (const b of bullets) {
+        for (let t = 0; t < b.trail.length; t++) {
+          const tp = b.trail[t];
+          ctx.fillStyle = b.color;
+          ctx.globalAlpha = ((t + 1) / (b.trail.length + 1)) * 0.35;
+          ctx.beginPath();
+          ctx.arc(tp.x, tp.y, b.r * 0.75, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
         ctx.fillStyle = b.color;
         ctx.beginPath();
         ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
@@ -1044,15 +1121,15 @@
         ctx.fillText(p.label, p.x, p.y + 1);
       }
 
-      // Compuertas variadas
+      // Compuertas variadas con destello al golpear
       for (const g of gates) {
-        ctx.fillStyle = g.fill;
+        ctx.fillStyle = g.hitFlash > 0 ? "#ffffff" : g.fill;
         ctx.fillRect(g.x, g.y, g.w, g.h);
         ctx.strokeStyle = g.stroke;
         ctx.lineWidth = g.bonus >= 9 ? 3 : 2;
         ctx.strokeRect(g.x, g.y, g.w, g.h);
 
-        ctx.fillStyle = g.fill === "#eab308" ? "#090d16" : "#ffffff";
+        ctx.fillStyle = g.hitFlash > 0 || g.fill === "#eab308" ? "#090d16" : "#ffffff";
         ctx.font = "bold 16px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
